@@ -11,8 +11,8 @@
 :root{
   --bg:#F0F0EE;
   --ink:#0D0D0D;
-  --ink-60:rgba(13,13,13,.6);
-  --ink-30:rgba(13,13,13,.28);
+  --ink-60:rgba(13,13,13,.78);   /* secondary text: kept dark enough to read comfortably */
+  --ink-30:rgba(13,13,13,.45);
   --line:rgba(13,13,13,.14);
   /* key visual palette — a yellow → orange → deep-orange sweep */
   --accent:#F26722;          /* mid orange, the primary key colour */
@@ -73,6 +73,24 @@ header.nav{
 .navright{display:flex;align-items:center;gap:10px}
 @media(max-width:820px){.navlinks{display:none}}
 
+/* burger (small screens only — wide screens show the links inline) */
+.burger{display:none;width:40px;height:40px;margin-right:-8px;border:0;background:none;cursor:pointer;position:relative;z-index:61}
+.burger span{position:absolute;left:9px;right:9px;height:2px;background:var(--ink);border-radius:2px;transition:transform .35s var(--ease)}
+.burger span:first-child{top:15px}
+.burger span:last-child{top:23px}
+html.menu-open .burger span:first-child{transform:translateY(4px) rotate(45deg)}
+html.menu-open .burger span:last-child{transform:translateY(-4px) rotate(-45deg)}
+@media(max-width:820px){.burger{display:block}}
+.menu{position:fixed;inset:0;z-index:49;background:var(--bg);display:flex;flex-direction:column;justify-content:center;
+  gap:6px;padding:0 var(--pad);opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+.menu a{font-size:clamp(36px,11vw,64px);font-weight:700;letter-spacing:-.04em;line-height:1.1;
+  transform:translateY(12px);transition:transform .45s var(--ease),color .2s}
+.menu a:active{color:var(--accent)}
+.menu .menu-archive{font-size:16px;font-weight:600;letter-spacing:0;margin-top:28px;opacity:.7}
+html.menu-open .menu{opacity:1;visibility:visible}
+html.menu-open .menu a{transform:none}
+html.menu-open{overflow:hidden}
+
 /* ---------- hero ---------- */
 .hero{position:relative;height:100svh;min-height:600px;overflow:hidden}
 /* canvas is a *replaced* element: without an explicit width/height it falls back
@@ -86,15 +104,12 @@ header.nav{
   font-weight:700;letter-spacing:-.02em;line-height:1.06;
   text-transform:uppercase;
 }
-.hero-title .l1,
-.hero-title .l2{display:block}
-/* the second line may break on narrow phones rather than run off-screen */
-.hero-title .l2{white-space:normal;text-wrap:balance}
+.hero-title .l1{display:block}
 .hero-meta{
   display:flex;justify-content:space-between;align-items:flex-end;gap:24px;
   margin-top:26px;flex-wrap:wrap;
 }
-.hero-meta p{max-width:38ch;font-size:14px;line-height:1.5;color:var(--ink-60)}
+.hero-meta p{max-width:38ch;font-size:16px;line-height:1.5;color:var(--ink-60)}
 /* sits just under the logo; the nav bar ends at 50px, so stay clear of it to keep the pills clickable */
 .hero-tag{position:absolute;top:54px;left:var(--pad);right:var(--pad);display:flex;gap:8px;flex-wrap:wrap;z-index:10}
 .year-pill{border:none;cursor:pointer}
@@ -107,6 +122,34 @@ header.nav{
 /* long venue text wraps inside its pill instead of running past the screen edge */
 .meta-pill{white-space:normal;line-height:1.3;max-width:100%}
 
+/* ---- poster mode (?poster): the hero alone, 4:5 ---- */
+.ptype{display:none}
+html.poster,html.poster body{width:1080px;height:1350px;overflow:hidden}
+html.poster .nav,html.poster .hero-tag,html.poster .hero-ui,html.poster body > :not(.hero){display:none!important}
+html.poster .hero{width:1080px;height:1350px;min-height:0}
+html.poster .ptype{display:block;position:absolute;inset:0;z-index:10;pointer-events:none;padding:64px 64px 56px}
+.pt-why{font-size:184px;font-weight:700;letter-spacing:-.055em;line-height:.86;white-space:nowrap}
+.pt-bot{position:absolute;left:64px;right:64px;bottom:56px;display:grid;grid-template-columns:1fr 1.35fr;gap:10px 32px;
+  border-top:2px solid var(--ink);padding-top:20px;font-size:25px;line-height:1.3;letter-spacing:-.015em}
+.pt-col{display:flex;flex-direction:column}
+.pt-col b{font-weight:700}
+.pt-url{grid-column:1/-1;margin-top:18px;font-size:17px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+html.poster .tag3d{font-size:17px;padding:8px 15px}
+html.poster #links .arc{stroke-width:1.4}
+html.poster #links .arc.main{stroke-width:2.2}
+
+/* tracking overlay: thin black links + corner brackets over the dark spheres */
+#links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#links line,#links path{fill:none;stroke:var(--ink);stroke-width:1;vector-effect:non-scaling-stroke}
+#links .arc{opacity:.85}
+#links .plane{fill:var(--ink);stroke:none;transition:opacity .3s}
+#links .guide{stroke:none}
+/* route words: black on the field, with a paper-coloured halo so they stay readable
+   even where a route crosses a black sphere */
+#links .say{font:600 12px/1 Inter,sans-serif;letter-spacing:.14em;fill:var(--ink);
+  stroke:var(--bg);stroke-width:4px;paint-order:stroke;stroke-linejoin:round}
+#links .arc.main{stroke-width:1.75;opacity:1}
+
 /* floating labels over 3d */
 .tag3d{
   position:absolute;top:0;left:0;will-change:transform,opacity;
@@ -116,7 +159,7 @@ header.nav{
   pointer-events:none;transition:opacity .2s linear;
 }
 @media(max-width:700px){
-  .tag3d{font-size:18px;padding:9px 18px}
+  .tag3d{font-size:13px;padding:6px 11px}
 }
 
 /* ---------- section shell ---------- */
@@ -135,7 +178,7 @@ section{padding-block:clamp(64px,9vw,140px)}
 .ask{font-size:clamp(28px,3vw,60px);font-weight:700;letter-spacing:-.045em;line-height:.98}
 .ask-mid{font-size:clamp(19px,1.9vw,32px);font-weight:600;letter-spacing:-.03em;line-height:1.15;margin-top:clamp(18px,2.4vw,32px)}
 .statement-sub{
-  font-size:clamp(15px,1.5vw,19px);line-height:1.55;color:var(--ink-60);
+  font-size:clamp(16px,1.5vw,20px);line-height:1.55;color:var(--ink-60);
   max-width:56ch;margin-top:20px;
 }
 
@@ -148,12 +191,12 @@ section{padding-block:clamp(64px,9vw,140px)}
   font-size:clamp(28px,3vw,60px);font-weight:700;letter-spacing:-.045em;line-height:.98;
 }
 .bigline p i{font-style:normal;color:var(--accent)}
-.bigline .sub{font-size:14px;color:var(--ink-60);max-width:46ch;line-height:1.55}
+.bigline .sub{font-size:16px;color:var(--ink-60);max-width:46ch;line-height:1.55}
 
 /* Love / Excellence value columns */
 .valgrid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,4vw,64px);margin-top:clamp(44px,6vw,88px)}
 .valcol h5{font-size:clamp(19px,2.2vw,28px);font-weight:600;letter-spacing:-.03em;margin-bottom:10px}
-.valcol > p{font-size:14px;line-height:1.6;color:var(--ink-60);max-width:46ch}
+.valcol > p{font-size:16px;line-height:1.6;color:var(--ink-60);max-width:46ch}
 .vals{list-style:none;margin-top:20px;border-top:1px solid var(--line)}
 .vals li{
   display:flex;gap:14px;align-items:baseline;
@@ -167,7 +210,7 @@ section{padding-block:clamp(64px,9vw,140px)}
 .sess{background:var(--bg);padding:clamp(22px,3vw,38px);display:flex;flex-direction:column;gap:12px}
 .sess h4{font-size:clamp(24px,3vw,40px);font-weight:700;letter-spacing:-.035em;line-height:1.05}
 .sess h4 i{font-style:normal;color:var(--accent)}
-.sess p{font-size:14px;line-height:1.6;color:var(--ink-60)}
+.sess p{font-size:16px;line-height:1.6;color:var(--ink-60)}
 .sess .slots{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:14px}
 @media(max-width:820px){.sessions{grid-template-columns:1fr}}
 
@@ -176,7 +219,7 @@ section{padding-block:clamp(64px,9vw,140px)}
   display:grid;grid-template-columns:180px 1fr;gap:20px;
   padding:14px 0;border-bottom:1px solid var(--line);font-size:15px;
 }
-.rsrow .t{font-size:13px;font-weight:600;color:var(--ink-60)}
+.rsrow .t{font-size:14px;font-weight:600;color:var(--ink-60)}
 .rsrow .v{font-weight:500}
 @media(max-width:640px){.rsrow{grid-template-columns:110px 1fr;font-size:14px}}
 
@@ -222,8 +265,8 @@ section{padding-block:clamp(64px,9vw,140px)}
 }
 .spk .idx{font-size:12px;color:var(--ink-30);font-weight:600;transition:color .3s}
 .spk .name{font-size:clamp(19px,2.5vw,32px);font-weight:600;letter-spacing:-.03em;line-height:1.1;transition:color .3s}
-.spk .role{font-size:13px;color:var(--ink-60);line-height:1.45;transition:color .3s;display:block}
-.spk .role b{display:block;font-weight:600;color:var(--ink);font-size:14px;margin-bottom:3px;transition:color .3s}
+.spk .role{font-size:15px;color:var(--ink-60);line-height:1.45;transition:color .3s;display:block}
+.spk .role b{display:block;font-weight:600;color:var(--ink);font-size:16px;margin-bottom:3px;transition:color .3s}
 .spk .topic{font-size:12px}
 .spk .arrow{justify-self:end;font-size:17px;opacity:.25;transition:.45s var(--ease)}
 .spk .thumb{display:none}
@@ -267,7 +310,7 @@ section{padding-block:clamp(64px,9vw,140px)}
 .cta{background:var(--ink);color:var(--bg);border-radius:clamp(14px,2vw,26px);padding:clamp(34px,6vw,86px) var(--pad);margin-inline:var(--pad);position:relative;overflow:hidden}
 .cta h3{font-size:clamp(28px,3vw,60px);font-weight:600;letter-spacing:-.04em;line-height:.98;max-width:14ch}
 .cta .row{display:flex;justify-content:space-between;align-items:flex-end;gap:26px;margin-top:34px;flex-wrap:wrap}
-.cta p{font-size:14px;opacity:.6;max-width:34ch;line-height:1.55}
+.cta p{font-size:16px;opacity:.8;max-width:34ch;line-height:1.55}
 .btn{
   display:inline-flex;align-items:center;gap:10px;background:var(--grad);color:#fff;
   border-radius:var(--radius);padding:15px 26px;font-size:14px;font-weight:600;
@@ -281,7 +324,7 @@ section{padding-block:clamp(64px,9vw,140px)}
 /* ---------- footer ---------- */
 footer{padding:56px var(--pad) 30px}
 .fgrid{display:grid;grid-template-columns:repeat(12,1fr);gap:24px;border-top:1px solid var(--line);padding-top:30px}
-.fgrid .fcol{grid-column:span 3;display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--ink-60)}
+.fgrid .fcol{grid-column:span 3;display:flex;flex-direction:column;gap:8px;font-size:14px;color:var(--ink-60)}
 .fgrid .fcol strong{color:var(--ink);font-size:11px;letter-spacing:.13em;text-transform:uppercase;margin-bottom:6px}
 .fbot{display:flex;justify-content:space-between;margin-top:48px;font-size:11px;color:var(--ink-30);flex-wrap:wrap;gap:12px}
 @media(max-width:820px){.fgrid .fcol{grid-column:span 6}}
@@ -327,10 +370,6 @@ footer{padding:56px var(--pad) 30px}
   mix-blend-mode:soft-light;
   animation:holo-glint 7s cubic-bezier(.45,0,.25,1) infinite;
 }
-/* label over the veiled list: rides along at mid-screen while the list scrolls past */
-.veil-wrap{position:relative}
-.veil-note{position:absolute;inset:0;z-index:3;pointer-events:none;display:flex;flex-direction:column;align-items:center}
-.veil-note .pill{position:sticky;top:calc(50% - 22px);margin-block:clamp(90px,14vw,180px);font-size:clamp(14px,1.2vw,17px);padding:.8em 1.4em}
 @keyframes holo-drift{from{background-position:0 0,0 0}to{background-position:0 0,300% 0}}
 @keyframes holo-glint{from{background-position:150% 0}to{background-position:-50% 0}}
 
@@ -347,23 +386,52 @@ footer{padding:56px var(--pad) 30px}
     <a href="#program" data-en="Program" data-ko="프로그램">Program</a>
     <a href="#partners" data-en="Partners" data-ko="파트너">Partners</a>
   </nav>
-  <div class="navright"></div>
+  <div class="navright">
+    <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span><span></span></button>
+  </div>
 </header>
+<!-- small screens: the section links live behind the burger -->
+<nav class="menu" id="menu" aria-hidden="true">
+  <a href="#about" data-en="About" data-ko="소개">About</a>
+  <a href="#speakers" data-en="Speakers" data-ko="연사">Speakers</a>
+  <a href="#program" data-en="Program" data-ko="프로그램">Program</a>
+  <a href="#partners" data-en="Partners" data-ko="파트너">Partners</a>
+  <a href="2025/" class="menu-archive">WHY : 2025 ↗</a>
+</nav>
 
 <!-- ================= HERO ================= -->
 <div class="hero">
   <canvas id="scene"></canvas>
+  <svg id="links" aria-hidden="true"></svg>
   <div id="tags"></div>
+  <div class="ptype" aria-hidden="true">
+    <div class="pt-top pt-keep">
+      <div class="pt-why">WHY : 2027</div>
+    </div>
+    <div class="pt-bot pt-keep">
+      <div class="pt-col">
+        <b>Global Forum</b>
+        <span>Wed, January 20, 2027</span>
+        <span>13:00 – 17:00</span>
+      </div>
+      <div class="pt-col">
+        <b>Humanity : Love &amp; Excellence</b>
+        <span>Hyundai Motor Group Headquarters (Yangjae)</span>
+        <span>1F Agora, Seoul</span>
+      </div>
+      <div class="pt-url">whyglobalforum.com</div>
+    </div>
+  </div>
   <div class="hero-tag">
     <a class="pill ghost year-pill" href="2025/">2025</a>
     <button class="pill ghost year-pill on" id="pill2027" type="button">2027</button>
-    <span class="pill ghost meta-pill show" id="metaDate" data-en="Jan 2027 · Hyundai Motor Group Headquarters (Yangjae), Seoul" data-ko="2027년 1월 · 현대자동차그룹 양재 본사, 서울">Jan 2027 · Hyundai Motor Group Headquarters (Yangjae), Seoul</span>
+    <span class="pill ghost meta-pill show" id="metaDate" data-en="Wed, Jan 20, 2027 · 13:00–17:00 · Hyundai Motor Group Headquarters (Yangjae), Seoul" data-ko="2027년 1월 20일(수) 13:00–17:00 · 현대자동차그룹 양재 본사, 서울">Wed, Jan 20, 2027 · 13:00–17:00 · Hyundai Motor Group Headquarters (Yangjae), Seoul</span>
     <span class="pill ghost meta-pill show" id="metaTheme" data-en="Humanity : Love &amp; Excellence" data-ko="Humanity : Love &amp; Excellence">Humanity : Love &amp; Excellence</span>
   </div>
   <div class="hero-ui">
     <h1 class="hero-title"
-        data-en="<span class='l1'>WHY : 2027</span><span class='l2'>Knowledge &amp; Design</span>"
-        data-ko="<span class='l1'>WHY : 2027</span><span class='l2'>지식과 디자인</span>"><span class="l1">WHY : 2027</span><span class="l2">Knowledge &amp; Design</span></h1>
+        data-en="<span class='l1'>WHY : 2027</span>"
+        data-ko="<span class='l1'>WHY : 2027</span>"><span class="l1">WHY : 2027</span></h1>
     <div class="hero-meta">
       <p data-en="The future begins with humanity.<br>When technology becomes more powerful,<br>humanity must become more central."
          data-ko="미래는 인간에서 시작됩니다.<br>기술이 더 강력해질수록,<br>인간은 더 중심에 서야 합니다.">The future begins with humanity.</p>
@@ -408,10 +476,7 @@ footer{padding:56px var(--pad) 30px}
 <!-- ================= SPEAKERS ================= -->
 <section id="speakers" class="wrap">
 
-  <div class="veil-wrap">
-    <div class="speaker-list veiled holo" id="speakerList" aria-hidden="true"></div>
-    <div class="veil-note"><span class="pill" data-en="Full lineup to be announced" data-ko="전체 라인업 추후 공개">Full lineup to be announced</span></div>
-  </div>
+  <div class="speaker-list" id="speakerList"></div>
 </section>
 
 <!-- ================= PROGRAM ================= -->
@@ -424,9 +489,9 @@ footer{padding:56px var(--pad) 30px}
       <p data-en="About how we see people, how we listen before we judge, and how we build spaces where more people can belong. In a time shaped by AI, speed, pressure and division, love becomes a practical leadership attitude."
          data-ko="사람을 어떻게 바라보는지, 판단하기 전에 어떻게 듣는지, 그리고 더 많은 사람이 속할 수 있는 공간을 어떻게 만드는지에 관한 대화입니다. AI와 속도, 압박과 분열의 시대에 사랑은 실천적인 리더십의 태도가 됩니다.">About how we see people.</p>
       <div class="slots">
-        <span class="pill ghost">Academia</span>
-        <span class="pill ghost">UNDP</span>
-        <span class="pill ghost">Industry</span>
+        <span class="pill ghost" data-en="In-sook Kim" data-ko="김인숙">In-sook Kim</span>
+        <span class="pill ghost" data-en="Boyoung Lee" data-ko="이보영">Boyoung Lee</span>
+        <span class="pill ghost" data-en="Oh-Sang Kwon" data-ko="권오상">Oh-Sang Kwon</span>
       </div>
     </div>
     <div class="sess rv">
@@ -435,9 +500,9 @@ footer{padding:56px var(--pad) 30px}
       <p data-en="About how human beings make things better in a world where AI can generate almost anything. Excellence is not only speed, output or perfection — it comes from the human ability to see who matters, keep learning, care for details, recover from failure, and bring a point of view only a person can bring."
          data-ko="AI가 거의 모든 것을 만들어내는 세계에서, 인간이 어떻게 더 나은 것을 만드는지에 관한 대화입니다. 탁월함은 속도나 산출량, 완벽함만이 아닙니다. 무엇이 중요한지 알아보고, 계속 배우고, 디테일을 돌보고, 실패에서 회복하며, 사람만이 가질 수 있는 관점을 가져오는 능력에서 나옵니다.">About how human beings make things better.</p>
       <div class="slots">
-        <span class="pill ghost" data-en="Luxury &amp; Brand" data-ko="럭셔리·브랜드">Luxury &amp; Brand</span>
-        <span class="pill ghost" data-en="Design &amp; Academic" data-ko="디자인·학계">Design &amp; Academic</span>
-        <span class="pill ghost" data-en="Art &amp; Cultural" data-ko="예술·문화">Art &amp; Cultural</span>
+        <span class="pill ghost" data-en="Simon Loasby" data-ko="사이먼 로스비">Simon Loasby</span>
+        <span class="pill ghost" data-en="Eui-hae Chung" data-ko="정의혜">Eui-hae Chung</span>
+        <span class="pill ghost" data-en="Eric Rhee" data-ko="에릭 리">Eric Rhee</span>
       </div>
     </div>
   </div>
@@ -497,6 +562,7 @@ footer{padding:56px var(--pad) 30px}
     <div class="fcol">
       <strong data-en="Venue" data-ko="장소">Venue</strong>
       <span data-en="Hyundai Motor Group Headquarters (Yangjae)" data-ko="현대자동차그룹 양재 본사">Hyundai Motor Group Headquarters (Yangjae)</span>
+      <span data-en="1F Agora" data-ko="1층 아고라(Agora)">1F Agora</span>
       <span data-en="12, Heolleung-ro, Seocho-gu, Seoul, Republic of Korea" data-ko="서울특별시 서초구 헌릉로 12">12, Heolleung-ro, Seocho-gu, Seoul, Republic of Korea</span>
       <span data-en="Where technology, people, and conversation meet." data-ko="기술과 사람, 그리고 대화가 만나는 곳.">Where technology, people, and conversation meet.</span>
     </div>
@@ -517,74 +583,72 @@ footer{padding:56px var(--pad) 30px}
   </div>
   <div class="fbot">
     <span>© 2027 WHY Global Forum</span>
-    <span data-en="Seoul, Republic of Korea" data-ko="대한민국 서울">Seoul, Republic of Korea</span>
   </div>
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 /* =========================================================
-   CONTENT (dummy — swap later)
+   CONTENT — from the WHY:2027 co-hosting plan (2026-12-08)
    ========================================================= */
 const SPEAKERS = [
-  { n:"HYUN-SUN KIM", nk:"김현선",
-    r:"Chair, Korea Federal Design Association", rk:"한국디자인단체총연합회 회장",
-    d:"Chair of DDP (Dongdaemun Design Plaza) · President of KHSD. Creator of urban-colour identities that define Korea's design landscape.",
-    dk:"동대문디자인플라자(DDP) 이사장 · 김현선디자인연구소 대표. 한국 디자인 지형을 규정한 도시 색채 아이덴티티의 창안자.",
-    t:"Design", tk:"디자인" },
+  { n:"SUN-YOUNG LEE", nk:"이선영",
+    r:"Director General for Mental Health Policy, Ministry of Health and Welfare", rk:"보건복지부 정신건강정책관",
+    d:"Listens to what people living with mental illness and their families face, from admission to returning to daily life, and works on improving the system around them. Chaired the first public–private council on psychiatric admission and discharge · Former Director of Population Policy, Ministry of Health and Welfare.",
+    dk:"정신질환 당사자와 가족이 입원부터 일상 복귀까지 겪는 어려움을 듣고 제도 개선을 논의해 왔습니다. 정신질환 입·퇴원 절차 개선 민관협의체 첫 회의 주재 · 보건복지부 인구정책총괄과장 역임.",
+    t:"Opening", tk:"오프닝" },
+
+  { n:"IN-SOOK KIM", nk:"김인숙",
+    r:"Chair, Seongkok Press Foundation", rk:"성곡언론문화재단 이사장",
+    d:"Supports overseas fellowships and continuing education for journalists. Her memoir follows a woman who grew up through liberation and war. Professor Emerita of Sociology and former Dean of Social Sciences, Kookmin University · Former Vice President, Korean Sociological Association · Author of the memoir “I Am Here” (2026).",
+    dk:"언론인의 해외 연수와 재교육을 지원합니다. 회고록에는 해방과 전쟁을 겪으며 성장한 한 여성의 삶을 담았습니다. 국민대 사회학과 명예교수·전 사회과학대학장 · 한국사회학회 부회장 역임 · 『나 여기 있어』 출간(2026).",
+    t:"Session 1", tk:"세션 1" },
+
+  { n:"BOYOUNG LEE", nk:"이보영",
+    r:"Chief Creative Officer, HYBE", rk:"하이브 최고 크리에이티브 책임자(CCO)",
+    d:"Brought BTS the story of the 1896 “Arirang” recordings Korean students made in the US, and proposed carrying the group’s roots into its new album. Creative lead for the BTS ARIRANG world tour (BIGHIT MUSIC) · Former Chief Brand Officer, Shinsegae · Former Global Creative Director, Sephora.",
+    dk:"1896년 한국 유학생들이 미국에서 남긴 ‘아리랑’ 녹음 이야기를 방탄소년단에게 전하며, 팀의 뿌리를 새 앨범에 담는 아이디어를 제안했습니다. 방탄소년단 〈ARIRANG〉 월드 투어 빅히트 뮤직 측 크리에이티브 총괄 · 신세계 최고브랜드책임자(CBO) 역임 · 세포라 총괄 크리에이티브 디렉터 역임.",
+    t:"Session 1", tk:"세션 1" },
+
+  { n:"OH-SANG KWON", nk:"권오상",
+    r:"Professor, Department of Food Tech, Seoul National University", rk:"서울대학교 푸드테크학과 교수",
+    d:"Teaches food-tech policy and asks what systems it takes to develop food that fits one person’s health and diet. Former Vice Minister, Ministry of Food and Drug Safety · Vice President, World Food Tech Council.",
+    dk:"푸드테크 정책을 가르치며, 한 사람의 건강과 식생활에 맞는 식품을 개발하려면 어떤 제도가 필요한지 논의해 왔습니다. 식품의약품안전처 차장 역임 · 월드푸드테크협의회 부회장.",
+    t:"Session 1", tk:"세션 1" },
+
+  { n:"SIMON LOASBY", nk:"사이먼 로스비",
+    r:"Senior Vice President, Head of Hyundai Design Center, Hyundai Motor Company", rk:"현대자동차 현대디자인센터장·전무",
+    d:"Leads the design direction of IONIQ and the high-performance N brand, giving electric and performance cars each their own character. Former Head of Styling and Head of China Design, Hyundai · Former Head of Design, Volkswagen Group China · Former designer at Rolls-Royce and Bentley.",
+    dk:"아이오닉과 고성능 N 브랜드의 디자인 방향을 이끌며 전기차와 고성능차에 각기 다른 개성을 부여해 왔습니다. 현대자동차 스타일링 총괄·중국 디자인 총괄 역임 · 폭스바겐그룹 중국 디자인 총괄 역임 · 롤스로이스·벤틀리 디자이너 역임.",
+    t:"Session 2", tk:"세션 2" },
+
+  { n:"EUI-HAE CHUNG", nk:"정의혜",
+    r:"Deputy Minister, Ministry of Foreign Affairs", rk:"외교부 차관보",
+    d:"Has worked on cooperation agendas across ASEAN and the Indo-Pacific, and prepared the summit with the five Central Asian nations. Head of the Preparatory Planning Group, 1st Korea–Central Asia Summit (2026) · Former Special Representative for Indo-Pacific Affairs · Former Director-General for ASEAN Affairs.",
+    dk:"아세안과 인도태평양 지역의 협력 의제를 다뤘으며, 중앙아시아 다섯 나라와 정상회의를 준비했습니다. 제1차 한·중앙아시아 정상회의 준비기획단장(2026) · 인도태평양 특별대표 역임 · 외교부 아세안국장 역임.",
+    t:"Session 2", tk:"세션 2" },
+
+  { n:"ERIC RHEE", nk:"에릭 리",
+    r:"CEO, ICEYE Korea", rk:"ICEYE 코리아 대표",
+    d:"Leads satellite and Earth-observation business in Korea. ICEYE observed flooded areas beneath cloud cover to support a Brazilian state government’s relief work. First CEO of ICEYE Korea (2026) · 15+ years in defense, aerospace and space systems · MBA in Finance, Pepperdine University.",
+    dk:"국내 위성·지구관측 사업을 이끌고 있습니다. ICEYE는 구름 아래 침수 지역을 관측해 브라질 주정부의 구호 활동을 도왔습니다. ICEYE 코리아 초대 대표(2026) · 국방·항공우주·우주시스템 분야 경력 15년 이상 · 미국 페퍼다인대학교 MBA(재무).",
+    t:"Session 2", tk:"세션 2" },
 
   { n:"CATHY LEE", nk:"캐시 리",
     r:"Professor, Hongik IDAS — Design Management", rk:"홍익대학교 국제디자인전문대학원(IDAS) 디자인경영학과 교수",
-    d:"President and Founder of WHY:2025 Global Forum · Executive Director, CLAB Institutional Research Center · Founder & Creative Director, Ekaterina New York. Executive leadership coaching shaping a global mindset.",
-    dk:"WHY:2025 글로벌 포럼 창립자 겸 대표 · CLAB 기관연구센터 총괄이사 · Ekaterina New York 창립자 겸 크리에이티브 디렉터. 글로벌 마인드셋을 형성하는 경영진 리더십 코칭.",
+    d:"Works across global mindset, design leadership, cross-cultural collaboration and global networks. Founder and President, Global Design Leadership Association · Founder & Creative Director, Ekaterina New York · Former Global Network Director, Korea Federation of Design Associations · Former Global Creative Director, Seoul Fashion Week.",
+    dk:"글로벌 마인드셋과 디자인 리더십, 문화 간 협력 및 글로벌 네트워크 분야에서 활동합니다. 글로벌 디자인 리더십 협회 설립자 및 대표 · Ekaterina New York 설립자·크리에이티브 디렉터 · 한국디자인단체총연합회 글로벌 네트워크 디렉터 역임 · 서울패션위크 글로벌 크리에이티브 디렉터 역임.",
     t:"Moderator", tk:"모더레이터" },
-
-  { n:"JENNY MING", nk:"제니 밍",
-    r:"CEO, Rothy's", rk:"로시스 CEO",
-    d:"Founding President of Old Navy. Iconic retail leader now coaching global executives in purpose-driven leadership and brand growth.",
-    dk:"올드네이비 창립 사장. 목적 중심의 리더십과 브랜드 성장으로 글로벌 경영진을 코칭하는 리테일 리더.",
-    t:"Business", tk:"비즈니스" },
-
-  { n:"EUN MEE KIM", nk:"김은미",
-    r:"President, Ewha Womans University", rk:"이화여자대학교 총장",
-    d:"UN Women National Ambassador. Scholar-diplomat advancing inclusive development and leadership in higher education.",
-    dk:"UN Women 친선대사. 포용적 발전과 고등교육 리더십을 이끄는 학자이자 외교가.",
-    t:"Society", tk:"사회" },
-
-  { n:"SØREN VESTER HALDRUP", nk:"쇠렌 베스터 할드럽",
-    r:"Policy Advisor, UNDP Global Policy Centre for Governance", rk:"UNDP 글로벌 거버넌스 정책센터 정책자문",
-    d:"Applies design thinking to complex public-sector systems.",
-    dk:"복잡한 공공 시스템에 디자인 사고를 적용하는 정책 전문가.",
-    t:"Governance", tk:"거버넌스" },
-
-  { n:"ENRIQUE MARTINEZ GONZÁLEZ", nk:"엔리케 마르티네스 곤살레스",
-    r:"Founder and President, Muchieast", rk:"무치이스트 설립자 겸 대표",
-    d:"Strategic designer and former government innovation advisor. Drives human-centered policy and civic-service innovation.",
-    dk:"전략 디자이너이자 전 정부 혁신 자문. 인간 중심의 정책과 공공서비스 혁신을 이끕니다.",
-    t:"Policy", tk:"정책" },
-
-  { n:"SIMON GEOFFREY LOASBY", nk:"사이먼 제프리 로스비",
-    r:"Senior Vice President, HMG — Head of Hyundai Global Design Center", rk:"현대자동차그룹 부사장 — 현대 글로벌디자인센터장",
-    d:"Leading global design leadership and innovation through the harmony of emotion and culture.",
-    dk:"감성과 문화의 조화를 통해 글로벌 디자인 리더십과 혁신을 이끕니다.",
-    t:"Mobility", tk:"모빌리티" },
-
-  { n:"KEN NAH", nk:"나건",
-    r:"Board Member, World Design Organization", rk:"세계디자인기구(WDO) 이사",
-    d:"As a WDO board member he advances global design leadership and innovation.",
-    dk:"WDO 이사로서 글로벌 디자인 리더십과 혁신을 진전시키고 있습니다.",
-    t:"Design", tk:"디자인" },
 ];
 
 const RUNSHEET = [
-  ["12:00 – 12:30","Registration","등록"],
-  ["12:30 – 13:30","Pre-conversation &amp; Gathering","사전 대화 및 네트워킹"],
-  ["13:30","Opening","오프닝"],
-  ["14:00","Session 1 — Love for Humanity","세션 1 — Love for Humanity"],
-  ["15:00","Intermission","휴식"],
-  ["15:30","Session 2 — Excellence by Humanity","세션 2 — Excellence by Humanity"],
-  ["16:30","Closing","클로징"],
-  ["17:00","After Party","애프터 파티"],
+  ["13:00 – 13:30","Registration","등록"],
+  ["13:30 – 14:00","Pre-conversation &amp; Gathering","사전 교류 및 네트워킹"],
+  ["14:00 – 14:30","Opening Remarks","개회 및 포럼 소개"],
+  ["14:30 – 15:20","Session 1 — Love for Humanity","세션 1 — Love for Humanity"],
+  ["15:30 – 15:40","Intermission","휴식 및 교류"],
+  ["15:40 – 16:30","Session 2 — Excellence by Humanity","세션 2 — Excellence by Humanity"],
+  ["16:30 – 17:00","Closing","주요 논의 정리 및 폐회"],
 ];
 
 const VALUES = {
@@ -605,7 +669,7 @@ SPEAKERS.forEach((s,i)=>{
           data-ko="<b>${s.rk}</b>${s.dk}"><b>${s.r}</b>${s.d}</span>
     <span class="topic"><span class="pill ghost" data-en="${s.t}" data-ko="${s.tk}">${s.t}</span></span>
     <span class="arrow">↗</span>
-    <span class="thumb">PORTRAIT</span>`;
+`;   /* portrait-on-hover (.thumb) switched off until real photos arrive */
   list.appendChild(el);
 });
 
@@ -680,6 +744,17 @@ document.querySelectorAll('a[href^="#"]').forEach(a=>{
    The "current" one is the last section whose top has passed a line a third of the
    way down the viewport; that reads more naturally than using pure intersection,
    which flickers between two sections while a boundary is on screen. */
+/* burger menu */
+const burger=document.getElementById('burger'), menu=document.getElementById('menu');
+function setMenu(open){
+  document.documentElement.classList.toggle('menu-open',open);
+  burger.setAttribute('aria-expanded',open); menu.setAttribute('aria-hidden',!open);
+}
+burger.addEventListener('click',()=>setMenu(!document.documentElement.classList.contains('menu-open')));
+menu.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>setMenu(false)));
+addEventListener('keydown',e=>{ if(e.key==='Escape') setMenu(false); });
+addEventListener('resize',()=>{ if(innerWidth>820) setMenu(false); });
+
 const SPY = [...document.querySelectorAll('.navlinks a')]
   .map(a=>({a, sec:document.querySelector(a.getAttribute('href'))}))
   .filter(x=>x.sec);
@@ -742,7 +817,12 @@ const key = new THREE.DirectionalLight(0xffffff,.20); key.position.set(-4,9,10);
 const group = new THREE.Group(); scene.add(group);
 
 const REDUCED = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const SMALL = innerWidth < 700;
+/* ?poster renders the hero alone as a 4:5 key-visual poster (1080×1350 CSS px,
+   captured at 2× for print/social). Same scene, seen from higher up so the field
+   reads as a globe, with its own type. */
+const POSTER = new URLSearchParams(location.search).has('poster');
+if(POSTER) document.documentElement.classList.add('poster');
+const SMALL = !POSTER && innerWidth < 700;
 /* Phones get far fewer, far chunkier balls. Ball size relative to the field is
    governed by the ball COUNT (roughly 1/N^⅓), not by the radius — scaling radius
    alone just inflates the whole field to match. So the count drops to a fifth. */
@@ -781,7 +861,7 @@ for(let i=0;i<N;i++){
   do{ x=Math.random()*2-1; y=Math.random()*2-1; z=Math.random()*2-1; d=x*x+y*y+z*z; }while(d>1||d<.001);
   // seed close to the resting shape so the pre-warm is short
   P[i*3]=x*17; P[i*3+1]=y*3.5; P[i*3+2]=z*17;
-  RAD[i] = (i<DARK ? .78 : (.42 + Math.random()*.36)) * RAD_SCALE;
+  RAD[i] = (i<DARK ? (SMALL ? .55 : .78) : (.42 + Math.random()*.36)) * RAD_SCALE;
 }
 const CELL = REP_R;
 const dummy = new THREE.Object3D();
@@ -797,10 +877,60 @@ function rebuild(){
     let arr=grid.get(k); if(!arr){arr=[];grid.set(k,arr);} arr.push(i);
   }
 }
+/* ---- where each labelled sphere wants to sit ----
+   Spread out like cities on a globe — deliberately interleaved, so a value never
+   sits next to the word it belongs to and the routes between them cross the whole
+   field. Laid out in screen terms (x right, y up); index order follows LABELS. */
+const ANCHOR2D = POSTER
+  // poster: world units inside the picture band between the title and the footer type
+  ? [[0,.2],[-3.1,1.6],[3.0,-1.2],[4.6,2.6],[-5.0,-.4],[1.6,1.9],[-1.6,-2.9],[-4.4,3.1],
+     [-.6,3.4],[5.0,-.6],[-3.4,-2.2],[2.2,-3.2],[1.8,4.2],[-2.2,4.5],[.4,-1.6],[3.9,.9]]
+  : SMALL
+  //  humanity    love        excellence  warmth     curiosity    respect    inclusion    responsibility
+  ? [[0,.8],[-1.5,2.4],[1.4,-1.0],[1.9,3.7],[-2.4,-.6],[2.3,1.3],[-.4,-2.5],[-2.2,4.0],
+  //  good eye    craftsmanship resilience  originality  dignity
+     [.3,3.4],[2.4,-2.4],[-2.5,1.3],[-2.1,-2.3],[.2,2.0]]
+  : [[0,1],[-6,-1],[6.5,.5],[10,-3],[-12,2],[3,-4],[-2,4.5],[13,3],
+     [-9,-4],[-4,-4.5],[-13,-2],[9,4.5],[3.5,5],[-7,4],[0,-4.5],[12.5,-.5]];
+const qInv = new THREE.Quaternion(), tv = new THREE.Vector3();
+const SPRING = 2.6;
+/* the constellation turns slowly with the field — a ±30° turntable sway over ~50s,
+   never far enough to fold edge-on — and drifts a few degrees in the picture plane */
+let swayT = 0;
+
 function step(dt){
+  qInv.copy(group.quaternion).invert();
+  if(!REDUCED) swayT += dt;
+  const sway = Math.sin(swayT*2*Math.PI/50)*.52, cs=Math.cos(sway), sn=Math.sin(sway);
+  const roll = Math.sin(swayT*2*Math.PI/70)*.06, cr=Math.cos(roll), sr=Math.sin(roll);
   /* 1. anisotropic pull toward centre + a little brownian jitter */
   for(let i=0;i<N;i++){
     const dark = i<DARK;
+    if(dark && ANCHOR2D[i]){
+      // spring to its place in the constellation, expressed in the field's own space
+      let [ax,ay]=ANCHOR2D[i];
+      // world frame: x right, y up, z toward the viewer. Phones lay out in true
+      // screen units, so undo the field's shrink-to-fit scale. Desktop sits a
+      // little high so it clears the title below.
+      if(!SMALL && !POSTER) ay = ay*.5 + 1.6;
+      const rx = ax*cr - ay*sr, ry = ax*sr + ay*cr;          // in-plane drift
+      const zx = rx*cs, zz = -rx*sn;                         // turntable sway
+      // poster: squeeze into the band between title and footer rule (world y ≈ -3.6…3.9
+      // once the field's lift is added), so no black sphere ever sits under the type
+      const py = POSTER ? ry-.6 : ry;
+      if(SMALL){
+        // phones look down on the disc, so the layout is pinned to the disc itself
+        // (x across, -z up the screen, ÷.85 for the tilt) and turns with the orange field
+        tv.set(ax, 0, -(ay-.8)/.85).divideScalar(group.scale.x);
+      }else{
+        if(POSTER) tv.set(zx, py, 1.5+zz).divideScalar(group.scale.x); else tv.set(zx, ry, 3+zz);
+        tv.applyQuaternion(qInv);
+      }
+      V[i*3]  +=(tv.x-P[i*3])*SPRING*dt;
+      V[i*3+1]+=(tv.y-P[i*3+1])*SPRING*dt;
+      V[i*3+2]+=(tv.z-P[i*3+2])*SPRING*dt;
+      continue;
+    }
     // label spheres: buoyant (float to the outside) but held in on X so their
     // pills never drift off the edge of the viewport
     const x=P[i*3]*(dark?GX*5.5:GX), y=P[i*3+1]*GY, z=P[i*3+2]*(dark?GZ*5.5:GZ);
@@ -825,20 +955,24 @@ function step(dt){
           if(d2>=REP_R*REP_R||d2<1e-8) continue;
           const d=Math.sqrt(d2); nx/=d; ny/=d; nz/=d;
 
+          // labelled spheres hold their place in the constellation: they push the
+          // orange field aside but are not pushed by it (wi / wj = who gives way)
+          const di=i<DARK, dj=j<DARK;
+          const wi = di&&!dj ? 0 : (dj&&!di ? 2 : 1), wj = dj&&!di ? 0 : (di&&!dj ? 2 : 1);
           const t=1-d/REP_R, f=REP_K*t*t*dt;
-          V[i*3]-=nx*f; V[i*3+1]-=ny*f; V[i*3+2]-=nz*f;
-          V[j*3]+=nx*f; V[j*3+1]+=ny*f; V[j*3+2]+=nz*f;
+          V[i*3]-=nx*f*wi; V[i*3+1]-=ny*f*wi; V[i*3+2]-=nz*f*wi;
+          V[j*3]+=nx*f*wj; V[j*3+1]+=ny*f*wj; V[j*3+2]+=nz*f*wj;
 
           const rr=RAD[i]+RAD[j];
           if(d<rr){
             const push=(rr-d)*.5;
-            P[i*3]-=nx*push; P[i*3+1]-=ny*push; P[i*3+2]-=nz*push;
-            P[j*3]+=nx*push; P[j*3+1]+=ny*push; P[j*3+2]+=nz*push;
+            P[i*3]-=nx*push*wi; P[i*3+1]-=ny*push*wi; P[i*3+2]-=nz*push*wi;
+            P[j*3]+=nx*push*wj; P[j*3+1]+=ny*push*wj; P[j*3+2]+=nz*push*wj;
             const rvn=(V[j*3]-V[i*3])*nx+(V[j*3+1]-V[i*3+1])*ny+(V[j*3+2]-V[i*3+2])*nz;
             if(rvn<0){
               const imp=rvn*.5*1.3;
-              V[i*3]+=nx*imp; V[i*3+1]+=ny*imp; V[i*3+2]+=nz*imp;
-              V[j*3]-=nx*imp; V[j*3+1]-=ny*imp; V[j*3+2]-=nz*imp;
+              V[i*3]+=nx*imp*wi; V[i*3+1]+=ny*imp*wi; V[i*3+2]+=nz*imp*wi;
+              V[j*3]-=nx*imp*wj; V[j*3+1]-=ny*imp*wj; V[j*3+2]-=nz*imp*wj;
             }
           }
         }
@@ -903,6 +1037,92 @@ const TAGS = LABELS.slice(0, DARK).map((L,i)=>{
   return {el, en:L.en, ko:L.ko, i};
 });
 const vec = new THREE.Vector3();
+/* boxes of the hero copy (title, intro, year/meta pills), in canvas pixels; a pill
+   that drifts over one of them fades right back so the copy always reads */
+let KEEP=[], ARC_TOP=-1e9;
+function measureKeep(){
+  const c=canvas.getBoundingClientRect();
+  const top=document.querySelector('.ptype .pt-top');
+  if(POSTER && top) ARC_TOP = top.getBoundingClientRect().bottom - c.top + 40;
+  KEEP=[...document.querySelectorAll('.hero-title,.hero-meta,.hero-tag .pill,.ptype .pt-keep')].map(e=>{
+    const r=e.getBoundingClientRect();
+    return [r.left-c.left-6, r.top-c.top-6, r.right-c.left+6, r.bottom-c.top+6];
+  });
+}
+
+/* ---- link overlay ----
+   Hairline routes arcing over the field like flight paths on a globe — a global
+   forum, drawn. Humanity reaches to love and excellence; each of those reaches to
+   its values. Routes rest as the WHY:2025 dashed line; now and then a small plane
+   flies one and leaves it solid for a while. */
+const SVGNS='http://www.w3.org/2000/svg';
+const linkSvg=document.getElementById('links');
+const idx = Object.fromEntries(TAGS.map(t=>[t.en,t.i]));
+/* words that ride along a route (poster only for now) — set at the middle of the
+   arc, away from the pills at its ends; always laid left-to-right so they never read
+   upside down */
+const SAY = false ? {
+  'humanity>love':'LOVE FOR HUMANITY',
+  'humanity>excellence':'EXCELLENCE BY HUMANITY',
+  'excellence>resilience':'SEOUL  ·  01.20.2027',
+} : {};
+const ARCS = [
+  ['humanity','love',1],['humanity','excellence',1],
+  ['love','warmth'],['love','curiosity'],['love','respect'],['love','inclusion'],['love','responsibility'],
+  ['excellence','good eye'],['excellence','craftsmanship'],['excellence','resilience'],['excellence','originality'],
+].filter(([a,b])=>a in idx && b in idx).map(([a,b,main],n)=>{
+  const el=document.createElementNS(SVGNS,'path');
+  el.setAttribute('class', main ? 'arc main' : 'arc');
+  linkSvg.appendChild(el);
+  const dot=document.createElementNS(SVGNS,'circle');
+  dot.setAttribute('r', main ? 3.2 : 2.4); dot.setAttribute('class','plane');
+  linkSvg.appendChild(dot);
+  let say=null;
+  const words=SAY[a+'>'+b];
+  if(words){
+    const guide=document.createElementNS(SVGNS,'path');
+    guide.id='route'+n; guide.setAttribute('class','guide');
+    const txt=document.createElementNS(SVGNS,'text'); txt.setAttribute('class','say'); txt.setAttribute('dy','-7');
+    const tp=document.createElementNS(SVGNS,'textPath'); tp.setAttribute('href','#route'+n);
+    tp.textContent=words; tp.setAttribute('startOffset','50%'); tp.setAttribute('text-anchor','middle');
+    txt.appendChild(tp); linkSvg.append(guide,txt);
+    say={guide,tp};
+  }
+  return {a:idx[a], b:idx[b], el, dot, say, off:(n*.618)%1};
+});
+const SCR = new Float32Array(TAGS.length*3);   // projected x, y, depth-scale per tag
+const CYCLE = 9;
+function placeLinks(now){
+  const T = now/1000;
+  ARCS.forEach(L=>{
+    const x1=SCR[L.a*3], y1=SCR[L.a*3+1], x2=SCR[L.b*3], y2=SCR[L.b*3+1], e=L.el;
+    const dx=x2-x1, dy=y2-y1, len=Math.hypot(dx,dy)||1;
+    // flight route: always arcs up over the field, higher for longer hops
+    let cx=(x1+x2)/2, cy=Math.min(y1,y2) - len*.22;
+    // never let a route's apex climb into the poster title (apex of a quadratic = (y1+2cy+y2)/4)
+    if(cy < 2*ARC_TOP - (y1+y2)/2) cy = 2*ARC_TOP - (y1+y2)/2;
+    e.setAttribute('d',`M${x1.toFixed(1)},${y1.toFixed(1)}Q${cx.toFixed(1)},${cy.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`);
+    if(L.say){
+      const [ax,ay,bx,by] = x1<=x2 ? [x1,y1,x2,y2] : [x2,y2,x1,y1];
+      L.say.guide.setAttribute('d',`M${ax.toFixed(1)},${ay.toFixed(1)}Q${cx.toFixed(1)},${cy.toFixed(1)} ${bx.toFixed(1)},${by.toFixed(1)}`);
+    }
+    const ph = REDUCED ? 0 : ((T/CYCLE + L.off) % 1);
+    if(ph<.7){
+      e.style.strokeDasharray='3 4'; e.style.strokeDashoffset = REDUCED ? 0 : (-T*4)%7;
+      L.dot.style.opacity=0;
+    }else if(ph<.86){
+      // a plane flies the route and leaves a solid line behind it
+      const p=(ph-.7)/.16, u=p<.5 ? 2*p*p : 1-Math.pow(-2*p+2,2)/2;
+      const L2=e.getTotalLength(), at=e.getPointAtLength(L2*u);
+      e.style.strokeDasharray=`${L2*u} ${L2}`; e.style.strokeDashoffset=0;
+      L.dot.setAttribute('cx', at.x); L.dot.setAttribute('cy', at.y);
+      L.dot.style.opacity=1;
+    }else{
+      e.style.strokeDasharray='none'; L.dot.style.opacity=0;
+    }
+  });
+}
+
 function placeTags(){
   const w=lastW, h=lastH;
   TAGS.forEach(t=>{
@@ -920,8 +1140,11 @@ function placeTags(){
     const k = Math.max(SMALL ? .86 : .62, Math.min(1, 1 - (-depth)/34));
     // alternate above / below so 16 pills don't stack on each other
     const off = (t.i % 2 ? -30 : 30) * k;
+    SCR[t.i*3]=(vec.x*.5+.5)*w; SCR[t.i*3+1]=(-vec.y*.5+.5)*h; SCR[t.i*3+2]=k;
     t.el.style.transform=`translate(-50%,-50%) translate(${x}px, ${y + off}px) scale(${k})`;
-    t.el.style.opacity = Math.max(.5, k);
+    const hw=t.el.offsetWidth*k/2, hh=t.el.offsetHeight*k/2, py=y+off;
+    const hit = KEEP.some(([l,tp,r,b])=> x+hw>l && x-hw<r && py+hh>tp && py-hh<b);
+    t.el.style.opacity = hit ? .12 : Math.max(.5, k);
   });
 }
 
@@ -932,7 +1155,7 @@ function placeTags(){
    the screen. So phones open on a steep — but not flat-on — top-down angle, and
    the tilt limit follows that. Desktop opens on a gentle three-quarter tilt
    instead of dead-on, so the disc reads as a solid object rather than a flat band. */
-const PITCH0 = SMALL ? -1.02 : -0.10;   // ≈ -58° on phones, a slight -5.7° on desktop
+const PITCH0 = POSTER ? -0.15 : SMALL ? -1.02 : -0.10;   // ≈ -58° on phones, a slight -5.7° on desktop
 const ROLL0  = SMALL ? -0.08 : -0.06;
 let dragging=false, px=0, py=0, velYaw=0, velPitch=0, yaw=0, pitch=PITCH0, moved=0;
 function down(e){ dragging=true; moved=0; canvas.classList.add('dragging'); px=e.clientX; py=e.clientY; }
@@ -994,11 +1217,13 @@ function resize(){
   // so the perspective (and therefore the ball sizes) stay identical.
   // Top-down needs more shrink than edge-on — you see the disc's full face.
   const floor = SMALL ? .26 : .42;
-  group.scale.setScalar(Math.max(floor, Math.min(1, camera.aspect/1.9)));
+  group.scale.setScalar(POSTER ? .66 : Math.max(floor, Math.min(1, camera.aspect/1.9)));
+  if(POSTER) group.position.y = -.7;      // sit the field in the band between title and footer type
+  measureKeep();
 }
 addEventListener('resize',resize);
 new ResizeObserver(resize).observe(canvas);
-if(document.fonts && document.fonts.ready) document.fonts.ready.then(resize);
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(()=>{ resize(); measureKeep(); });
 
 /* ---- loop ---- */
 let last=performance.now(), running=true;
@@ -1011,7 +1236,7 @@ function tick(now){
 
   // gentle idle spin. Only yaw drifts — the disc is symmetric on that axis, so the
   // silhouette and the opening tilt hold steady while the field stays alive.
-  if(!dragging){ velYaw += .00016; }
+  if(!dragging){ velYaw += SMALL ? .00007 : .00016; }   // phones turn at under half speed (~95s a lap)
   yaw += velYaw; pitch += velPitch;
   pitch = Math.max(PITCH0-.85, Math.min(PITCH0+.85, pitch));
   velYaw *= .935; velPitch *= .935;
@@ -1020,13 +1245,34 @@ function tick(now){
   if(!REDUCED){ step(dt); }
   writeMatrices();
   placeTags();
+  placeLinks(now);
   renderer.render(scene,camera);
 }
 resize();
 rebuild();
-for(let i=0;i<120;i++) step(1/45);   // pre-warm so the first painted frame is already settled
+// pre-warm so the first painted frame is already settled. The poster settles far
+// longer, at its final tilt, so a headless capture matches what the browser shows.
+if(POSTER) group.rotation.set(PITCH0, 0, ROLL0);
+/* poster title: size it so its INK (not its advance box) spans exactly margin to
+   margin — measured on a canvas, since glyph side bearings make the CSS box lie */
+function fitPosterTitle(){
+  const el=document.querySelector('.pt-why'); if(!el) return;
+  const cs=getComputedStyle(el), c=document.createElement('canvas').getContext('2d');
+  const W=el.parentElement.clientWidth, fs0=parseFloat(cs.fontSize);
+  c.font=`${cs.fontWeight} ${fs0}px ${cs.fontFamily}`;
+  c.letterSpacing=cs.letterSpacing;
+  const m=c.measureText(el.textContent);
+  const ink=m.actualBoundingBoxLeft+m.actualBoundingBoxRight;
+  const fs=fs0*W/ink;
+  el.style.fontSize=fs+'px';
+  el.style.letterSpacing=(parseFloat(cs.letterSpacing)/fs0*fs)+'px';
+  el.style.marginLeft=(m.actualBoundingBoxLeft*fs/fs0)+'px';   // pull the first stem onto the margin
+}
+if(POSTER){ fitPosterTitle(); document.fonts && document.fonts.ready.then(()=>{ fitPosterTitle(); measureKeep(); }); }
+for(let i=0, n=POSTER?1500:120; i<n; i++) step(1/45);
 writeMatrices();
 placeTags();
+placeLinks(performance.now());
 requestAnimationFrame(tick);
 
 renderCopy();
