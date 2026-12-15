@@ -119,6 +119,7 @@ html.menu-open{overflow:hidden}
   transition:opacity .4s var(--ease),transform .4s var(--ease);
 }
 .meta-pill.show{opacity:1;transform:none;pointer-events:auto}
+#metaDate{font-weight:700}
 /* long venue text wraps inside its pill instead of running past the screen edge */
 .meta-pill{white-space:normal;line-height:1.3;max-width:100%}
 
@@ -149,6 +150,9 @@ html.poster #links .arc.main{stroke-width:2.2}
 #links .say{font:600 12px/1 Inter,sans-serif;letter-spacing:.14em;fill:var(--ink);
   stroke:var(--bg);stroke-width:4px;paint-order:stroke;stroke-linejoin:round}
 #links .arc.main{stroke-width:1.75;opacity:1}
+#links .ask{opacity:0}
+#links .ask circle{fill:none;stroke-dasharray:3 4}
+#links .ask .ring{stroke:#FF5500;stroke-width:1.5px}
 
 /* floating labels over 3d */
 .tag3d{
@@ -995,11 +999,21 @@ function step(dt){
     }
   }
 }
+/* jelly bounce when a route lands on a sphere: a damped spring on its scale */
+const BS = new Float32Array(N), BV = new Float32Array(N), SO = new Float32Array(N).fill(1);
+function bounce(i, kick){ BV[i] += kick; }
+function stepBounce(dt){
+  for(let i=0;i<N;i++){
+    if(BS[i]===0 && BV[i]===0) continue;
+    BV[i] += (-190*BS[i] - 9*BV[i])*dt; BS[i] += BV[i]*dt;
+    if(Math.abs(BS[i])<1e-4 && Math.abs(BV[i])<1e-3){ BS[i]=0; BV[i]=0; }
+  }
+}
 function writeMatrices(){
   let li=0;
   for(let i=0;i<N;i++){
     dummy.position.set(P[i*3],P[i*3+1],P[i*3+2]);
-    dummy.scale.setScalar(RAD[i]);
+    dummy.scale.setScalar(RAD[i]*(1+BS[i])*SO[i]);
     dummy.updateMatrix();
     if(i<DARK) inkMesh.setMatrixAt(i, dummy.matrix);
     else       ballMesh.setMatrixAt(li++, dummy.matrix);
@@ -1120,6 +1134,166 @@ function placeLinks(now){
     }else{
       e.style.strokeDasharray='none'; L.dot.style.opacity=0;
     }
+    // the plane lands: the sphere at the end of the route answers with a bounce
+    const landed = ph>=.86;
+    if(landed && !L.landed && !REDUCED){ bounce(L.b, 2.0); }
+    L.landed = landed;
+  });
+  placeSpurs(T);
+}
+
+/* ---- spurs: routes that leave the constellation and land on the orange field ----
+   A labelled sphere now and then sends a route out to an ordinary orange one; when
+   the plane lands the orange sphere bounces and a ring ripples off it. Sometimes the
+   orange sphere passes it on to a neighbour, so the network reaches into the crowd.
+   Routes that would cross the hero copy are never chosen, and fade if they drift onto it. */
+const SPUR_N = POSTER ? 0 : SMALL ? 2 : 3, SPUR_DUR = 10;
+const pj = {x:0,y:0,r:0,front:false};
+function project(i, o){
+  vec.set(P[i*3],P[i*3+1],P[i*3+2]); group.localToWorld(vec);
+  const d = camera.position.distanceTo(vec), wz = vec.z;
+  vec.project(camera);
+  o.x=(vec.x*.5+.5)*lastW; o.y=(-vec.y*.5+.5)*lastH;
+  o.r = RAD[i]*group.scale.x*(1+BS[i]) / (2*d*Math.tan(camera.fov*Math.PI/360)) * lastH;
+  o.front = wz > -6 && vec.z<1;
+  return o;
+}
+function arcCtrl(x1,y1,x2,y2){
+  const len=Math.hypot(x2-x1,y2-y1)||1;
+  let cx=(x1+x2)/2, cy=Math.min(y1,y2) - len*.22;
+  if(cy < 2*ARC_TOP - (y1+y2)/2) cy = 2*ARC_TOP - (y1+y2)/2;
+  return [cx,cy];
+}
+// does the route (sampled along its curve, with a margin) touch any hero copy?
+function crossesCopy(x1,y1,cx,cy,x2,y2,pad){
+  for(let k=0;k<=8;k++){
+    const u=k/8, a=(1-u)*(1-u), b=2*u*(1-u), c=u*u;
+    const x=a*x1+b*cx+c*x2, y=a*y1+b*cy+c*y2;
+    if(x<pad||y<pad||x>lastW-pad||y>lastH-pad) return true;
+    if(KEEP.some(([l,t,r,bt])=> x>l-pad && x<r+pad && y>t-pad && y<bt+pad)) return true;
+  }
+  return false;
+}
+const pa={x:0,y:0,r:0,front:false}, pb={x:0,y:0,r:0,front:false};
+function pickTarget(from){
+  project(from, pa); if(!pa.front) return -1;
+  for(let n=0;n<40;n++){
+    const j = DARK + Math.floor(Math.random()*(N-DARK));
+    if(SPURS.some(s=>s.b===j)) continue;
+    project(j, pb); if(!pb.front) continue;
+    const d=Math.hypot(pb.x-pa.x, pb.y-pa.y);
+    if(d < (SMALL?70:90) || d > (SMALL?220:340)) continue;
+    const [cx,cy]=arcCtrl(pa.x,pa.y,pb.x,pb.y);
+    if(crossesCopy(pa.x,pa.y,cx,cy,pb.x,pb.y,24)) continue;
+    return j;
+  }
+  return -1;
+}
+/* the landing: the sphere opens into the WHY:2025 "ASK" mark — seven concentric
+   dashed rings — which spread, turn, gather back in, and the sphere returns */
+const RIPPLES=[], RINGS=7, RIP_DUR=3.2;
+function ripple(i){
+  if(POSTER) return;
+  if(RIPPLES.some(q=>q.on && q.i===i)) return;
+  let rp = RIPPLES.find(q=>!q.on);
+  if(!rp){
+    if(RIPPLES.length>6) return;
+    const g=document.createElementNS(SVGNS,'g'); g.setAttribute('class','ask'); linkSvg.appendChild(g);
+    const cs=[];
+    for(let k=0;k<RINGS;k++){
+      const c=document.createElementNS(SVGNS,'circle'); c.setAttribute('class','ring');
+      g.append(c); cs.push([c]);
+    }
+    rp={g,cs}; RIPPLES.push(rp);
+  }
+  project(i, pb);
+  Object.assign(rp,{on:true,i,r:pb.r,t0:performance.now()/1000});
+}
+const ease=u=>u<.5 ? 4*u*u*u : 1-Math.pow(-2*u+2,3)/2;
+const outExpo=u=>u>=1 ? 1 : 1-Math.pow(2,-9*u);
+const outBack=u=>{ const c=1.9; return 1+(c+1)*Math.pow(u-1,3)+c*Math.pow(u-1,2); };
+/* firework: the sphere pops, the rings burst out fast and coast to a stop while
+   their dashes burn down from streaks to sparks and fade; then the sphere grows back */
+function placeRipples(T){
+  RIPPLES.forEach(q=>{
+    if(!q.on) return;
+    const p=(T-q.t0)/RIP_DUR;
+    if(p>=1){ q.on=false; q.g.style.opacity=0; SO[q.i]=1; return; }
+    project(q.i, pb);
+    const r = q.r;
+    // sphere: pops away at once, returns with a soft overshoot once the sparks are out
+    SO[q.i] = p<.05 ? 1-p/.05 : p<.68 ? 0 : outBack(Math.min(1,(p-.68)/.24));
+    const R = Math.min(r*(SMALL?2.6:4.4), r+(SMALL?45:70));
+    const u = Math.max(0,(p-.03)/.75);                       // burst clock
+    q.g.style.opacity = u<=0 ? 0 : u<.55 ? 1 : Math.max(0, 1-(u-.55)/.45);
+    q.cs.forEach(([c],k)=>{
+      const f = k/(RINGS-1);
+      const e = outExpo(Math.min(1, u*(1.15-.25*f)));         // outer rings coast a touch longer
+      const rk = r*.9 + (R*(.42+.58*f)*1.08 - r*.9)*e;
+      const dash = 9*(1-e) + 1.6, gap = 3 + 4*e;              // streaks burn down to sparks
+      c.setAttribute('cx',pb.x); c.setAttribute('cy',pb.y); c.setAttribute('r',Math.max(.5,rk));
+      c.style.strokeDasharray = `${dash.toFixed(2)} ${gap.toFixed(2)}`;
+      c.style.strokeDashoffset = (T*(k%2?3:-3))%7;
+      c.style.strokeWidth = (1.7 - .6*e).toFixed(2)+'px';
+    });
+  });
+}
+const SPURS = Array.from({length:SPUR_N},(_,n)=>{
+  const el=document.createElementNS(SVGNS,'path'); el.setAttribute('class','arc spur');
+  const dot=document.createElementNS(SVGNS,'circle'); dot.setAttribute('r',2.2); dot.setAttribute('class','plane');
+  linkSvg.append(el,dot);
+  return {el, dot, a:-1, b:-1, t0:-1e9, stagger: n*SPUR_DUR/SPUR_N, hit:false, fade:1};
+});
+function startSpur(s, T, from){
+  const a = from ?? Math.floor(Math.random()*DARK);
+  const b = pickTarget(a);
+  s.a=a; s.b=b; s.t0=T; s.hit=false; s.fade=1;
+  if(b<0){ s.t0 = T - SPUR_DUR + .6 + Math.random(); }   // nothing clear — try again shortly
+}
+function placeSpurs(T){
+  placeRipples(T);
+  SPURS.forEach(s=>{
+    if(s.t0<-1e8){ s.t0 = T - SPUR_DUR + s.stagger + .8; s.b=-1; }
+    let p=(T-s.t0)/SPUR_DUR;
+    if(p>=1){ startSpur(s,T); p=0; }
+    if(s.b<0 || REDUCED){ s.el.style.opacity=0; s.dot.style.opacity=0; return; }
+    project(s.a,pa); project(s.b,pb);
+    const [cx,cy]=arcCtrl(pa.x,pa.y,pb.x,pb.y);
+    s.el.setAttribute('d',`M${pa.x.toFixed(1)},${pa.y.toFixed(1)}Q${cx.toFixed(1)},${cy.toFixed(1)} ${pb.x.toFixed(1)},${pb.y.toFixed(1)}`);
+    // drifting onto the copy (or round the back of the disc) fades the route out
+    const bad = !pa.front || !pb.front || crossesCopy(pa.x,pa.y,cx,cy,pb.x,pb.y,10);
+    s.fade += ((bad?0:1) - s.fade)*.12;
+    let op, dotOp=0;
+    const e=s.el;
+    if(p<.14){                       // a dashed route appears
+      op=p/.14; e.style.strokeDasharray='3 4'; e.style.strokeDashoffset=(-T*4)%7;
+    }else if(p<.36){                 // the plane flies it, leaving a solid line
+      const q=(p-.14)/.22, u=q<.5 ? 2*q*q : 1-Math.pow(-2*q+2,2)/2;
+      const L2=e.getTotalLength(), at=e.getPointAtLength(L2*u);
+      e.style.strokeDasharray=`${L2*u} ${L2}`; e.style.strokeDashoffset=0;
+      s.dot.setAttribute('cx',at.x); s.dot.setAttribute('cy',at.y);
+      op=1; dotOp=1;
+    }else{
+      if(!s.hit){
+        s.hit=true;
+        if(s.fade>.5){
+          // the landing nudges the sphere along the direction of travel
+          let dx=P[s.b*3]-P[s.a*3], dy=P[s.b*3+1]-P[s.a*3+1], dz=P[s.b*3+2]-P[s.a*3+2];
+          const d=Math.hypot(dx,dy,dz)||1, f=SMALL?1.2:2.2;
+          V[s.b*3]+=dx/d*f; V[s.b*3+1]+=dy/d*f; V[s.b*3+2]+=dz/d*f;
+          if(!KEEP.some(([l,t,r,bt])=> pb.x>l-pb.r*3 && pb.x<r+pb.r*3 && pb.y>t-pb.r*3 && pb.y<bt+pb.r*3)) ripple(s.b); else bounce(s.b, 2.4);
+          // and sometimes passes it on to a neighbour in the crowd
+          if(Math.random()<.2){
+            const free=SPURS.find(o=>o!==s && (T-o.t0)/SPUR_DUR>.9);
+            if(free) startSpur(free, T, s.b);
+          }
+        }
+      }
+      e.style.strokeDasharray='none';
+      op = p<.75 ? 1 : 1-(p-.75)/.25;  // holds solid, then fades away
+    }
+    e.style.opacity = op*.7*s.fade;
+    s.dot.style.opacity = dotOp*s.fade;
   });
 }
 
@@ -1236,13 +1410,13 @@ function tick(now){
 
   // gentle idle spin. Only yaw drifts — the disc is symmetric on that axis, so the
   // silhouette and the opening tilt hold steady while the field stays alive.
-  if(!dragging){ velYaw += SMALL ? .00007 : .00016; }   // phones turn at under half speed (~95s a lap)
+  if(!dragging){ velYaw += .00007; }   // a slow turn, ~95s a lap
   yaw += velYaw; pitch += velPitch;
   pitch = Math.max(PITCH0-.85, Math.min(PITCH0+.85, pitch));
   velYaw *= .935; velPitch *= .935;
   group.rotation.set(pitch, yaw, ROLL0);
 
-  if(!REDUCED){ step(dt); }
+  if(!REDUCED){ step(dt); stepBounce(dt); }
   writeMatrices();
   placeTags();
   placeLinks(now);
