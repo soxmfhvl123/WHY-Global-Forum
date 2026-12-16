@@ -826,14 +826,27 @@ const REDUCED = matchMedia('(prefers-reduced-motion:reduce)').matches;
    reads as a globe, with its own type. */
 const POSTER = new URLSearchParams(location.search).has('poster');
 if(POSTER) document.documentElement.classList.add('poster');
-const SMALL = !POSTER && innerWidth < 700;
+/* ?poster&motion plays the poster (the motion poster); without it the poster is a
+   still that holds one moment. ?capture hands the clock to a recorder: no rAF loop,
+   window.__step(ms) draws exactly one frame at that time. */
+const QS = new URLSearchParams(location.search);
+const MOTION = POSTER && QS.has('motion'), FROZEN = POSTER && !MOTION, CAPTURE = QS.has('capture');
+/* the motion poster is an exact loop: physics is settled once and then held, and
+   everything that moves is a function of time with period LOOP — one full turn of
+   the disc, every route, every burst, every dash — so the last frame runs straight
+   into the first */
+const LOOP = 60;
+let CLOCK0 = 0;
+/* the poster borrows the phone artwork: fewer, chunkier balls on a disc seen from above */
+const SMALL = POSTER || innerWidth < 700;
+const PAX = POSTER ? 1.6 : 1, PAY = POSTER ? 1.0 : 1;   // poster: the phone constellation, spread across the wider sheet
 /* Phones get far fewer, far chunkier balls. Ball size relative to the field is
    governed by the ball COUNT (roughly 1/N^⅓), not by the radius — scaling radius
    alone just inflates the whole field to match. So the count drops to a fifth. */
-const N = SMALL ? 73 : 667;   // 2/3 of the original 110 / 1000
+const N = POSTER ? 560 : SMALL ? 300 : 700;   // capacity: the cloud layout decides how many it needs to fill its box
 const RAD_SCALE = SMALL ? 3.2 : 1;
 const R_BOUND = 44;                  // outer cage — only reached after a scatter click
-const DARK = SMALL ? 13 : 16;        // first N dark spheres carry labels
+const DARK = SMALL && !POSTER ? 13 : 16;        // first N dark spheres carry labels
 
 /* cloud shape / spacing.
    GX === GZ makes the field a flat DISC rather than a slab, so spinning it on the
@@ -848,7 +861,7 @@ const JITTER = .05;                  // keeps the cloud gently breathing
 
 /* high segment count so the silhouettes read as true circles — the geometry is
    shared across every instance, so this costs one sphere in memory */
-const geo = new THREE.SphereGeometry(1, SMALL ? 28 : 40, SMALL ? 18 : 26);
+const geo = new THREE.SphereGeometry(1, POSTER ? 40 : SMALL ? 28 : 32, POSTER ? 26 : SMALL ? 18 : 20);
 const matBall = new THREE.MeshStandardMaterial({color:0xFF5500, roughness:1, metalness:0});
 const matInk  = new THREE.MeshStandardMaterial({color:0x0D0D0D, roughness:1, metalness:0});
 
@@ -885,11 +898,7 @@ function rebuild(){
    Spread out like cities on a globe — deliberately interleaved, so a value never
    sits next to the word it belongs to and the routes between them cross the whole
    field. Laid out in screen terms (x right, y up); index order follows LABELS. */
-const ANCHOR2D = POSTER
-  // poster: world units inside the picture band between the title and the footer type
-  ? [[0,.2],[-3.1,1.6],[3.0,-1.2],[4.6,2.6],[-5.0,-.4],[1.6,1.9],[-1.6,-2.9],[-4.4,3.1],
-     [-.6,3.4],[5.0,-.6],[-3.4,-2.2],[2.2,-3.2],[1.8,4.2],[-2.2,4.5],[.4,-1.6],[3.9,.9]]
-  : SMALL
+const ANCHOR2D = SMALL
   //  humanity    love        excellence  warmth     curiosity    respect    inclusion    responsibility
   ? [[0,.8],[-1.5,2.4],[1.4,-1.0],[1.9,3.7],[-2.4,-.6],[2.3,1.3],[-.4,-2.5],[-2.2,4.0],
   //  good eye    craftsmanship resilience  originality  dignity
@@ -925,7 +934,7 @@ function step(dt){
       if(SMALL){
         // phones look down on the disc, so the layout is pinned to the disc itself
         // (x across, -z up the screen, ÷.85 for the tilt) and turns with the orange field
-        tv.set(ax, 0, -(ay-.8)/.85).divideScalar(group.scale.x);
+        tv.set(ax*PAX, 0, -(ay-.8)*PAY/.85).divideScalar(group.scale.x);
       }else{
         if(POSTER) tv.set(zx, py, 1.5+zz).divideScalar(group.scale.x); else tv.set(zx, ry, 3+zz);
         tv.applyQuaternion(qInv);
@@ -1022,6 +1031,92 @@ function writeMatrices(){
   ballMesh.instanceMatrix.needsUpdate = true;
 }
 
+/* ---- poster field: a cloud in a walled box ----
+   Between the title and the footer rule the balls fill a box as a 3D cloud — a
+   loose, random column (a cylinder standing upright) that turns about its vertical
+   axis. Seen side-on a turning cylinder always shows the same rectangle, so the
+   cloud fills the box wall to wall and never pokes out of it; balls just flow round
+   its sides and pass behind. One full turn per LOOP, plus a small breathing drift in
+   whole cycles, so the motion repeats exactly. */
+let LAY=null;
+function buildLayout(){
+  const c=canvas.getBoundingClientRect();
+  // the box: poster — between the title and the footer rule; web — between the year /
+  // date pills at the top and the WHY : 2027 title at the bottom
+  const box = POSTER ? ['.ptype .pt-top','.ptype .pt-bot',8,14] : ['.hero-tag','.hero-title',SMALL?14:18,SMALL?18:24];
+  const top=document.querySelector(box[0]).getBoundingClientRect().bottom - c.top + box[2];
+  const bot=document.querySelector(box[1]).getBoundingClientRect().top - c.top - box[3];
+  const W=c.width, H=c.height, left=14, right=W-14;
+  const D=camera.position.z, k = H/(2*D*Math.tan(camera.fov*Math.PI/360));   // px per world unit at z=0
+  const hw=(right-left)/2/k, hh=(bot-top)/2/k, cy=-((top+bot)/2 - H/2)/k;
+  // ball size is set in pixels (same look at any screen size), then turned into world units
+  const rpx = Math.max(24, Math.min(53, W*.05));
+  const RMIN=rpx*.52/k, RMAX=rpx/k, R=hw-RMAX*1.02;            // column radius: side balls touch the walls
+  const persp = D/(D-R);                                       // front balls look this much bigger
+  const HH = (hh - RMAX*persp)/persp;                          // half height that keeps the front row inside
+  // scatter, then relax: overlapping pairs push apart, the column walls hold them
+  // as many balls as it takes to fill the column (tuned on the poster), up to capacity
+  const meanR3 = Math.pow((RMIN+RMAX)/2, 3)*1.05;
+  const n = Math.min(N, Math.round((POSTER ? .29 : .15)*Math.PI*R*R*2*HH / (4/3*Math.PI*meanR3)));
+  const X=new Float32Array(N*3), Rr=new Float32Array(N);
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2, r=Math.sqrt(Math.random())*R;
+    X[i*3]=Math.cos(a)*r; X[i*3+1]=(Math.random()*2-1)*HH; X[i*3+2]=Math.sin(a)*r;
+    Rr[i] = i<DARK ? 0 : RMIN+Math.pow(Math.random(),1.4)*(RMAX-RMIN);
+  }
+  // labelled spheres live IN the cloud, on its outer skin, and turn with it — spread
+  // round the column (golden angle) and up its height, so about half face the viewer
+  // at any moment and the rest pass round the back
+  const rd=rpx*(SMALL&&!POSTER?.72:.8)/k;                     // their on-screen size, before perspective
+  for(let i=0;i<DARK;i++){
+    const a=i*2.39996+Math.random()*.5, r=R-rd*.15;
+    X[i*3]=Math.cos(a)*r; X[i*3+1]=(((i+.5)/DARK)*2-1)*(HH-rd)*.92; X[i*3+2]=Math.sin(a)*r;   // a spiral: even round and up
+    Rr[i]=rd*1.15;                                             // a little clearance so they show between the orange
+  }
+  const cell=RMAX*2, g=new Map(), key=(a,b,c)=>a*73856093^b*19349663^c*83492791;
+  for(let it=0; it<60; it++){
+    g.clear();
+    for(let i=0;i<n;i++){ const q=key(Math.floor(X[i*3]/cell),Math.floor(X[i*3+1]/cell),Math.floor(X[i*3+2]/cell)); (g.get(q)||g.set(q,[]).get(q)).push(i); }
+    for(let i=0;i<n;i++){
+      const a=Math.floor(X[i*3]/cell), b=Math.floor(X[i*3+1]/cell), cc=Math.floor(X[i*3+2]/cell);
+      for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(let dz=-1;dz<=1;dz++){
+        const nb=g.get(key(a+dx,b+dy,cc+dz)); if(!nb) continue;
+        for(const j of nb){
+          if(j<=i) continue;
+          let ex=X[j*3]-X[i*3], ey=X[j*3+1]-X[i*3+1], ez=X[j*3+2]-X[i*3+2];
+          const d=Math.hypot(ex,ey,ez)||1e-4, rr=(Rr[i]+Rr[j])*.9;     // a little overlap reads as a cloud
+          if(d>=rr) continue;
+          const push=(rr-d)/2/d, wi=i<DARK?0:(j<DARK?2:1), wj=j<DARK?0:(i<DARK?2:1);
+          X[i*3]-=ex*push*wi; X[i*3+1]-=ey*push*wi; X[i*3+2]-=ez*push*wi;
+          X[j*3]+=ex*push*wj; X[j*3+1]+=ey*push*wj; X[j*3+2]+=ez*push*wj;
+        }
+      }
+    }
+    for(let i=DARK;i<n;i++){                                   // the walls
+      const rl=R-Rr[i]*.2, rx=Math.hypot(X[i*3],X[i*3+2]);
+      if(rx>rl){ X[i*3]*=rl/rx; X[i*3+2]*=rl/rx; }
+      const yl=HH-Rr[i]*.2; X[i*3+1]=Math.max(-yl,Math.min(yl,X[i*3+1]));
+    }
+  }
+  const wob=[...Array(N)].map(()=>({a:.05+Math.random()*.1, m:1+Math.floor(Math.random()*3), p:Math.random()*Math.PI*2}));
+  for(let i=0;i<N;i++) RAD[i]= i<DARK ? rd : i<n ? Rr[i] : 0;
+  LAY={X, wob, cy, R, w:W, h:H};
+}
+// pose the cloud at time T: one full turn per loop, each ball breathing about its spot
+function layoutAt(T, extra=0){
+  if(!LAY) return;
+  const {X, wob, cy}=LAY;
+  for(let i=0;i<N;i++){
+    const w=wob[i], s=w.a*Math.sin(2*Math.PI*w.m*T/LOOP + w.p);
+    P[i*3]=X[i*3]+s*.6; P[i*3+1]=X[i*3+1]+s; P[i*3+2]=X[i*3+2]-s*.6;
+  }
+  group.position.set(0, cy, 0);
+  group.rotation.set(0, -2*Math.PI*T/(POSTER ? LOOP : 95) + .4 + extra, 0);
+  group.updateMatrixWorld();
+}
+// how much a point at world depth wz faces the viewer: 0 round the back, 1 at the front
+const facing = wz => { const R=LAY ? LAY.R : 6, u=Math.max(0, Math.min(1, (wz + R*.15)/(R*.45))); return u*u*(3-2*u); };
+
 /* ---- floating HTML labels bound to the dark spheres ---- */
 /* vocabulary of WHY:2027 — humanity, the five Love values, the five Excellence
    values, and the three acts of the method */
@@ -1104,10 +1199,13 @@ const ARCS = [
   }
   return {a:idx[a], b:idx[b], el, dot, say, off:(n*.618)%1};
 });
-const SCR = new Float32Array(TAGS.length*3);   // projected x, y, depth-scale per tag
-const CYCLE = 9;
+const SCR = new Float32Array(TAGS.length*3), FACE = new Float32Array(TAGS.length).fill(1);   // projected x, y, depth-scale per tag
+const CYCLE = MOTION ? LOOP/2 : 16;
+// motion: speeds rounded so each dash pattern (7px) crawls a whole number of periods per loop
+const DS = MOTION ? 7*Math.round(2.5*LOOP/7)/LOOP : 2.5, RS = MOTION ? 7*Math.round(3*LOOP/7)/LOOP : 3;   // dash crawl speeds (motion: a whole number of 7px dash periods per loop)
+let NOW=0;
 function placeLinks(now){
-  const T = now/1000;
+  const T = MOTION ? now/1000 - CLOCK0 : now/1000; NOW = T;
   ARCS.forEach(L=>{
     const x1=SCR[L.a*3], y1=SCR[L.a*3+1], x2=SCR[L.b*3], y2=SCR[L.b*3+1], e=L.el;
     const dx=x2-x1, dy=y2-y1, len=Math.hypot(dx,dy)||1;
@@ -1122,7 +1220,7 @@ function placeLinks(now){
     }
     const ph = REDUCED ? 0 : ((T/CYCLE + L.off) % 1);
     if(ph<.7){
-      e.style.strokeDasharray='3 4'; e.style.strokeDashoffset = REDUCED ? 0 : (-T*4)%7;
+      e.style.strokeDasharray='3 4'; e.style.strokeDashoffset = REDUCED ? 0 : (-T*DS)%7;
       L.dot.style.opacity=0;
     }else if(ph<.86){
       // a plane flies the route and leaves a solid line behind it
@@ -1134,12 +1232,13 @@ function placeLinks(now){
     }else{
       e.style.strokeDasharray='none'; L.dot.style.opacity=0;
     }
-    // the plane lands: the sphere at the end of the route answers with a bounce
+    // the plane lands: the sphere at the end of the route bursts
+    // routes stay drawn in front of the cloud, even to spheres round the back
     const landed = ph>=.86;
-    if(landed && !L.landed && !REDUCED){ bounce(L.b, 2.0); }
+    if(landed && !L.landed && !REDUCED && !POSTER && FACE[L.b]>.5) ripple(L.b);
     L.landed = landed;
   });
-  placeSpurs(T);
+  if(MOTION) motionSpurs(T); else placeSpurs(T);
 }
 
 /* ---- spurs: routes that leave the constellation and land on the orange field ----
@@ -1147,7 +1246,7 @@ function placeLinks(now){
    the plane lands the orange sphere bounces and a ring ripples off it. Sometimes the
    orange sphere passes it on to a neighbour, so the network reaches into the crowd.
    Routes that would cross the hero copy are never chosen, and fade if they drift onto it. */
-const SPUR_N = POSTER ? 0 : SMALL ? 2 : 3, SPUR_DUR = 10;
+const SPUR_N = FROZEN ? 4 : MOTION ? 0 : SMALL ? 2 : 3, SPUR_DUR = 16;
 const pj = {x:0,y:0,r:0,front:false};
 function project(i, o){
   vec.set(P[i*3],P[i*3+1],P[i*3+2]); group.localToWorld(vec);
@@ -1155,7 +1254,8 @@ function project(i, o){
   vec.project(camera);
   o.x=(vec.x*.5+.5)*lastW; o.y=(-vec.y*.5+.5)*lastH;
   o.r = RAD[i]*group.scale.x*(1+BS[i]) / (2*d*Math.tan(camera.fov*Math.PI/360)) * lastH;
-  o.front = wz > -6 && vec.z<1;
+  o.f = facing(wz);
+  o.front = o.f > .5 && vec.z<1;
   return o;
 }
 function arcCtrl(x1,y1,x2,y2){
@@ -1175,67 +1275,136 @@ function crossesCopy(x1,y1,cx,cy,x2,y2,pad){
   return false;
 }
 const pa={x:0,y:0,r:0,front:false}, pb={x:0,y:0,r:0,front:false};
+const pc={x:0,y:0,r:0,front:false};
 function pickTarget(from){
-  project(from, pa); if(!pa.front) return -1;
-  for(let n=0;n<40;n++){
+  project(from, pa);                 // the source may be round the back; its keyword still shows
+  let best=[-1,1e9];
+  for(let n=0;n<(POSTER?160:40);n++){
     const j = DARK + Math.floor(Math.random()*(N-DARK));
-    if(SPURS.some(s=>s.b===j)) continue;
+    if(RAD[j]===0 || SPURS.some(s=>s.b===j)) continue;
     project(j, pb); if(!pb.front) continue;
     const d=Math.hypot(pb.x-pa.x, pb.y-pa.y);
-    if(d < (SMALL?70:90) || d > (SMALL?220:340)) continue;
+    if(d < (POSTER?110:SMALL?70:90) || d > (POSTER?380:SMALL?220:340)) continue;
     const [cx,cy]=arcCtrl(pa.x,pa.y,pb.x,pb.y);
     if(crossesCopy(pa.x,pa.y,cx,cy,pb.x,pb.y,24)) continue;
-    return j;
+    if(!POSTER) return j;
+    // poster: score by how much of the field crowds the spot the rings will open into
+    const bx=pb.x, by=pb.y, R=pb.r*2.6+10;
+    let crowd=0;
+    for(let k=DARK;k<N;k++){ if(k===j || RAD[k]===0) continue; project(k,pc); if(Math.hypot(pc.x-bx,pc.y-by)<R) crowd++; }
+    if(crowd<best[1]) best=[j,crowd];
   }
-  return -1;
+  return POSTER ? best[0] : -1;
 }
 /* the landing: the sphere opens into the WHY:2025 "ASK" mark — seven concentric
    dashed rings — which spread, turn, gather back in, and the sphere returns */
 const RIPPLES=[], RINGS=7, RIP_DUR=3.2;
+function burstEl(){
+  const g=document.createElementNS(SVGNS,'g'); g.setAttribute('class','ask'); linkSvg.appendChild(g);
+  const cs=[];
+  for(let k=0;k<RINGS;k++){
+    const c=document.createElementNS(SVGNS,'circle'); c.setAttribute('class','ring');
+    g.append(c); cs.push([c]);
+  }
+  return {g,cs};
+}
 function ripple(i){
-  if(POSTER) return;
   if(RIPPLES.some(q=>q.on && q.i===i)) return;
   let rp = RIPPLES.find(q=>!q.on);
   if(!rp){
-    if(RIPPLES.length>6) return;
-    const g=document.createElementNS(SVGNS,'g'); g.setAttribute('class','ask'); linkSvg.appendChild(g);
-    const cs=[];
-    for(let k=0;k<RINGS;k++){
-      const c=document.createElementNS(SVGNS,'circle'); c.setAttribute('class','ring');
-      g.append(c); cs.push([c]);
-    }
-    rp={g,cs}; RIPPLES.push(rp);
+    if(RIPPLES.length>14) return;
+    rp=burstEl(); RIPPLES.push(rp);
   }
   project(i, pb);
-  Object.assign(rp,{on:true,i,r:pb.r,t0:performance.now()/1000});
+  Object.assign(rp,{on:true,i,r:pb.r,t0:NOW});
 }
 const ease=u=>u<.5 ? 4*u*u*u : 1-Math.pow(-2*u+2,3)/2;
 const outExpo=u=>u>=1 ? 1 : 1-Math.pow(2,-9*u);
 const outBack=u=>{ const c=1.9; return 1+(c+1)*Math.pow(u-1,3)+c*Math.pow(u-1,2); };
 /* firework: the sphere pops, the rings burst out fast and coast to a stop while
-   their dashes burn down from streaks to sparks and fade; then the sphere grows back */
+   their dashes burn down to sparks — then they draw back in and close up into the
+   sphere again, which settles with a small overshoot */
 function placeRipples(T){
   RIPPLES.forEach(q=>{
     if(!q.on) return;
-    const p=(T-q.t0)/RIP_DUR;
+    const p=FROZEN ? .3 : (T-q.t0)/RIP_DUR;               // the poster holds the burst at full bloom
     if(p>=1){ q.on=false; q.g.style.opacity=0; SO[q.i]=1; return; }
-    project(q.i, pb);
-    const r = q.r;
-    // sphere: pops away at once, returns with a soft overshoot once the sparks are out
-    SO[q.i] = p<.05 ? 1-p/.05 : p<.68 ? 0 : outBack(Math.min(1,(p-.68)/.24));
-    const R = Math.min(r*(SMALL?2.6:4.4), r+(SMALL?45:70));
-    const u = Math.max(0,(p-.03)/.75);                       // burst clock
-    q.g.style.opacity = u<=0 ? 0 : u<.55 ? 1 : Math.max(0, 1-(u-.55)/.45);
-    q.cs.forEach(([c],k)=>{
-      const f = k/(RINGS-1);
-      const e = outExpo(Math.min(1, u*(1.15-.25*f)));         // outer rings coast a touch longer
-      const rk = r*.9 + (R*(.42+.58*f)*1.08 - r*.9)*e;
-      const dash = 9*(1-e) + 1.6, gap = 3 + 4*e;              // streaks burn down to sparks
-      c.setAttribute('cx',pb.x); c.setAttribute('cy',pb.y); c.setAttribute('r',Math.max(.5,rk));
-      c.style.strokeDasharray = `${dash.toFixed(2)} ${gap.toFixed(2)}`;
-      c.style.strokeDashoffset = (T*(k%2?3:-3))%7;
-      c.style.strokeWidth = (1.7 - .6*e).toFixed(2)+'px';
-    });
+    drawBurst(q, q.i, q.r, p, T);
+  });
+}
+function drawBurst(q, i, r, p, T){
+  project(i, pb);
+  // sphere: pops away at once, swells back as the rings close in on it
+  SO[i] = p<.04 ? 1-p/.04 : p<.8 ? 0 : outBack(Math.min(1,(p-.8)/.2));
+  const R = Math.min(r*(SMALL?2.6:4.4), r+(SMALL?45:70));
+  const out = Math.max(0,(p-.03)/.42);                       // burst clock
+  const back = Math.max(0,(p-.52)/.32);                      // gather clock
+  q.g.style.opacity = (p<.03 ? 0 : p<.82 ? 1 : Math.max(0, 1-(p-.82)/.06)) * pb.f;   // none round the back
+  q.cs.forEach(([c],k)=>{
+    const f = k/(RINGS-1);
+    const eo = outExpo(Math.min(1, out*(1.15-.25*f)));       // outer rings coast a touch longer
+    const eb = ease(Math.min(1, Math.max(0, back*1.25 - f*.25)));   // outer rings come home last
+    const open = eo*(1-eb);
+    const rk = r*.9 + (R*(.42+.58*f)*1.08 - r*.9)*open;
+    const dash = 9*(1-open) + 1.6, gap = 3 + 4*open;           // streaks ⇄ sparks
+    c.setAttribute('cx',pb.x); c.setAttribute('cy',pb.y); c.setAttribute('r',Math.max(.5,rk));
+    c.style.strokeDasharray = `${dash.toFixed(2)} ${gap.toFixed(2)}`;
+    c.style.strokeDashoffset = (T*(k%2?RS:-RS))%7;
+    c.style.strokeWidth = (1.7 - .6*open).toFixed(2)+'px';
+  });
+}
+
+/* ---- motion poster: a fixed timetable that repeats every LOOP seconds ---- */
+const MSPUR_DUR = 14;
+let MPLAN = null;
+function planMotion(){
+  // main routes: each lands once a loop, where its own phase reaches the landing
+  const ev = [];
+  for(let c=0;c<LOOP/CYCLE;c++) ARCS.forEach(L=>ev.push({i:L.b, t:(((.86 - L.off + 1) % 1) + c)*CYCLE}));
+  // spurs: routes out to the orange field, evenly through the loop. Each is chosen
+  // with the disc turned to where it will be when that route lands.
+  const spurs=[], M=8;
+  for(let k=0;k<M;k++){
+    const t0=(k+.25)*LOOP/M, tl=t0+.36*MSPUR_DUR;
+    layoutAt(tl);
+    let a, b=-1, tries=0;
+    do{ a=Math.floor(Math.random()*DARK); b=pickTarget(a); }while(b<0 && ++tries<40);
+    if(b<0) continue;
+    const el=document.createElementNS(SVGNS,'path'); el.setAttribute('class','arc spur');
+    const dot=document.createElementNS(SVGNS,'circle'); dot.setAttribute('r',2.2); dot.setAttribute('class','plane');
+    linkSvg.append(el,dot);
+    spurs.push({s:{el,dot}, a, b, t0});
+    ev.push({i:b, t:tl % LOOP});
+  }
+  ev.forEach(e=>{ layoutAt(e.t); project(e.i, pb); e.r=pb.r; Object.assign(e, burstEl()); });
+  layoutAt(NOW);
+  MPLAN = {ev, spurs};
+}
+const wrap = (T,t)=> ((T-t)%LOOP + LOOP) % LOOP;
+function motionSpurs(T){
+  if(!MPLAN){ if(document.fonts && document.fonts.status!=='loaded') return; planMotion(); }
+  SO.fill(1);
+  MPLAN.ev.forEach(e=>{
+    const p = wrap(T,e.t)/RIP_DUR;
+    if(p>=1){ e.g.style.opacity=0; return; }
+    drawBurst(e, e.i, e.r, p, T);
+  });
+  MPLAN.spurs.forEach(({s,a,b,t0})=>{
+    const p = wrap(T,t0)/MSPUR_DUR, e=s.el;
+    if(p>=1){ e.style.opacity=0; s.dot.style.opacity=0; return; }
+    project(a,pa); project(b,pb);
+    const [cx,cy]=arcCtrl(pa.x,pa.y,pb.x,pb.y);
+    e.setAttribute('d',`M${pa.x.toFixed(1)},${pa.y.toFixed(1)}Q${cx.toFixed(1)},${cy.toFixed(1)} ${pb.x.toFixed(1)},${pb.y.toFixed(1)}`);
+    let op, dotOp=0;
+    if(p<.14){ op=p/.14; e.style.strokeDasharray='3 4'; e.style.strokeDashoffset=(-T*DS)%7; }
+    else if(p<.36){
+      const q=(p-.14)/.22, u=q<.5 ? 2*q*q : 1-Math.pow(-2*q+2,2)/2;
+      const L2=e.getTotalLength(), at=e.getPointAtLength(L2*u);
+      e.style.strokeDasharray=`${L2*u} ${L2}`; e.style.strokeDashoffset=0;
+      s.dot.setAttribute('cx',at.x); s.dot.setAttribute('cy',at.y);
+      op=1; dotOp=1;
+    }else{ e.style.strokeDasharray='none'; op = p<.75 ? 1 : 1-(p-.75)/.25; }
+    e.style.opacity=op*.7; s.dot.style.opacity=dotOp;
   });
 }
 const SPURS = Array.from({length:SPUR_N},(_,n)=>{
@@ -1253,20 +1422,26 @@ function startSpur(s, T, from){
 function placeSpurs(T){
   placeRipples(T);
   SPURS.forEach(s=>{
-    if(s.t0<-1e8){ s.t0 = T - SPUR_DUR + s.stagger + .8; s.b=-1; }
-    let p=(T-s.t0)/SPUR_DUR;
+    if(FROZEN && s.b<0){
+      // poster: each route is already flown and landed; one per value group, none reused
+      const used=SPURS.map(o=>o.a);
+      let a; do{ a=Math.floor(Math.random()*DARK); }while(used.includes(a));
+      s.a=a; s.b=pickTarget(a); s.t0=T-SPUR_DUR*.5; s.hit=false; s.fade=1;
+    }
+    if(!FROZEN && s.t0<-1e8){ s.t0 = T - SPUR_DUR + s.stagger + .8; s.b=-1; }
+    let p=FROZEN ? .5 : (T-s.t0)/SPUR_DUR;
     if(p>=1){ startSpur(s,T); p=0; }
     if(s.b<0 || REDUCED){ s.el.style.opacity=0; s.dot.style.opacity=0; return; }
     project(s.a,pa); project(s.b,pb);
     const [cx,cy]=arcCtrl(pa.x,pa.y,pb.x,pb.y);
     s.el.setAttribute('d',`M${pa.x.toFixed(1)},${pa.y.toFixed(1)}Q${cx.toFixed(1)},${cy.toFixed(1)} ${pb.x.toFixed(1)},${pb.y.toFixed(1)}`);
     // drifting onto the copy (or round the back of the disc) fades the route out
-    const bad = !pa.front || !pb.front || crossesCopy(pa.x,pa.y,cx,cy,pb.x,pb.y,10);
+    const bad = !pb.front || crossesCopy(pa.x,pa.y,cx,cy,pb.x,pb.y,10);
     s.fade += ((bad?0:1) - s.fade)*.12;
     let op, dotOp=0;
     const e=s.el;
     if(p<.14){                       // a dashed route appears
-      op=p/.14; e.style.strokeDasharray='3 4'; e.style.strokeDashoffset=(-T*4)%7;
+      op=p/.14; e.style.strokeDasharray='3 4'; e.style.strokeDashoffset=(-T*DS)%7;
     }else if(p<.36){                 // the plane flies it, leaving a solid line
       const q=(p-.14)/.22, u=q<.5 ? 2*q*q : 1-Math.pow(-2*q+2,2)/2;
       const L2=e.getTotalLength(), at=e.getPointAtLength(L2*u);
@@ -1276,12 +1451,13 @@ function placeSpurs(T){
     }else{
       if(!s.hit){
         s.hit=true;
-        if(s.fade>.5){
+        if(FROZEN){ ripple(s.b); }
+        else {
           // the landing nudges the sphere along the direction of travel
           let dx=P[s.b*3]-P[s.a*3], dy=P[s.b*3+1]-P[s.a*3+1], dz=P[s.b*3+2]-P[s.a*3+2];
           const d=Math.hypot(dx,dy,dz)||1, f=SMALL?1.2:2.2;
           V[s.b*3]+=dx/d*f; V[s.b*3+1]+=dy/d*f; V[s.b*3+2]+=dz/d*f;
-          if(!KEEP.some(([l,t,r,bt])=> pb.x>l-pb.r*3 && pb.x<r+pb.r*3 && pb.y>t-pb.r*3 && pb.y<bt+pb.r*3)) ripple(s.b); else bounce(s.b, 2.4);
+          ripple(s.b);
           // and sometimes passes it on to a neighbour in the crowd
           if(Math.random()<.2){
             const free=SPURS.find(o=>o!==s && (T-o.t0)/SPUR_DUR>.9);
@@ -1298,27 +1474,45 @@ function placeSpurs(T){
 }
 
 function placeTags(){
-  const w=lastW, h=lastH;
+  const w=lastW, h=lastH, B=[];
   TAGS.forEach(t=>{
     const i=t.i;
     vec.set(P[i*3],P[i*3+1],P[i*3+2]);
     group.localToWorld(vec);
     const depth = vec.z;
     vec.project(camera);
+    const sx=(vec.x*.5+.5)*w, sy=(-vec.y*.5+.5)*h;
+    // shrink a touch with depth; keywords stay readable (and in front) even round the back
+    const k = Math.max(SMALL ? .9 : .84, Math.min(1, 1 - (-depth)/34));
+    const off = (t.i % 2 ? -30 : 30) * k;             // alternate above / below the sphere
+    SCR[t.i*3]=sx; SCR[t.i*3+1]=sy; SCR[t.i*3+2]=k;
+    FACE[t.i]=facing(depth);
+    if(!t.w){ t.w=t.el.offsetWidth; t.h=t.el.offsetHeight; t.dx=0; t.dy=0; }
+    B.push({t, x:sx, y:sy+off, hw:t.w*k/2+3, hh:t.h*k/2+2, f:FACE[t.i], ox:0, oy:0});
+  });
+  // keep pills from sitting on each other: push overlapping pairs apart (mostly up/down),
+  // the one further back gives way more; eased so they glide instead of jumping
+  for(let it=0; it<8; it++){
+    for(let a=0;a<B.length;a++) for(let c=a+1;c<B.length;c++){
+      const p=B[a], q=B[c];
+      const ox=(p.hw+q.hw)-Math.abs((p.x+p.ox)-(q.x+q.ox)), oy=(p.hh+q.hh)-Math.abs((p.y+p.oy)-(q.y+q.oy));
+      if(ox<=0 || oy<=0) continue;
+      const wp = q.f>p.f ? .75 : q.f<p.f ? .25 : .5, wq=1-wp;
+      if(oy < ox*1.6){ const sgn = (p.y+p.oy) < (q.y+q.oy) ? -1 : 1; p.oy+=sgn*oy*wp; q.oy-=sgn*oy*wq; }
+      else           { const sgn = (p.x+p.ox) < (q.x+q.ox) ? -1 : 1; p.ox+=sgn*ox*wp; q.ox-=sgn*ox*wq; }
+    }
+  }
+  B.forEach(b=>{
+    const t=b.t, k=SCR[t.i*3+2];
+    t.dx += (b.ox - t.dx)*.18; t.dy += (b.oy - t.dy)*.18;
     // hard-clamp inside the canvas so no pill can ever run off the edge
-    const m = t.el.offsetWidth/2 + 8;
-    const x = Math.max(m, Math.min(w-m, (vec.x*.5+.5)*w));
-    const y = Math.max(70, Math.min(h-70, (-vec.y*.5+.5)*h));
-    // shrink + fade with depth so the pills sit inside the field rather than on top of it
-    // (kept much flatter on phones — the pills are the only readable text up there)
-    const k = Math.max(SMALL ? .86 : .62, Math.min(1, 1 - (-depth)/34));
-    // alternate above / below so 16 pills don't stack on each other
-    const off = (t.i % 2 ? -30 : 30) * k;
-    SCR[t.i*3]=(vec.x*.5+.5)*w; SCR[t.i*3+1]=(-vec.y*.5+.5)*h; SCR[t.i*3+2]=k;
-    t.el.style.transform=`translate(-50%,-50%) translate(${x}px, ${y + off}px) scale(${k})`;
-    const hw=t.el.offsetWidth*k/2, hh=t.el.offsetHeight*k/2, py=y+off;
-    const hit = KEEP.some(([l,tp,r,b])=> x+hw>l && x-hw<r && py+hh>tp && py-hh<b);
-    t.el.style.opacity = hit ? .12 : Math.max(.5, k);
+    const m = t.w*k/2 + 8;
+    const x = Math.max(m, Math.min(w-m, b.x + t.dx));
+    const py = Math.max(70, Math.min(h-70, b.y + t.dy));
+    t.el.style.transform=`translate(-50%,-50%) translate(${x}px, ${py}px) scale(${k})`;
+    const hw=t.w*k/2, hh=t.h*k/2;
+    const hit = KEEP.some(([l,tp,r,bt])=> x+hw>l && x-hw<r && py+hh>tp && py-hh<bt);
+    t.el.style.opacity = hit ? .12 : 1;
   });
 }
 
@@ -1329,7 +1523,7 @@ function placeTags(){
    the screen. So phones open on a steep — but not flat-on — top-down angle, and
    the tilt limit follows that. Desktop opens on a gentle three-quarter tilt
    instead of dead-on, so the disc reads as a solid object rather than a flat band. */
-const PITCH0 = POSTER ? -0.15 : SMALL ? -1.02 : -0.10;   // ≈ -58° on phones, a slight -5.7° on desktop
+const PITCH0 = SMALL ? -1.02 : -0.10;   // ≈ -58° on phones, a slight -5.7° on desktop
 const ROLL0  = SMALL ? -0.08 : -0.06;
 let dragging=false, px=0, py=0, velYaw=0, velPitch=0, yaw=0, pitch=PITCH0, moved=0;
 function down(e){ dragging=true; moved=0; canvas.classList.add('dragging'); px=e.clientX; py=e.clientY; }
@@ -1391,9 +1585,11 @@ function resize(){
   // so the perspective (and therefore the ball sizes) stay identical.
   // Top-down needs more shrink than edge-on — you see the disc's full face.
   const floor = SMALL ? .26 : .42;
-  group.scale.setScalar(POSTER ? .66 : Math.max(floor, Math.min(1, camera.aspect/1.9)));
-  if(POSTER) group.position.y = -.7;      // sit the field in the band between title and footer type
-  measureKeep();
+  group.scale.setScalar(1);
+  measureKeep(); TAGS.forEach(t=>{ t.w=0; });   // re-measure pills
+  // the box changed: rebuild the cloud for it (but not for a phone's address bar
+  // sliding in and out, which only nudges the height)
+  if(LAY && (Math.abs(w-LAY.w)>2 || Math.abs(h-LAY.h)>80)) LAY=null;
 }
 addEventListener('resize',resize);
 new ResizeObserver(resize).observe(canvas);
@@ -1404,19 +1600,24 @@ let last=performance.now(), running=true;
 new IntersectionObserver(es=>{ running=es[0].isIntersecting; },{threshold:0}).observe(canvas);
 
 function tick(now){
-  requestAnimationFrame(tick);
+  if(!CAPTURE) requestAnimationFrame(tick);
   if(!running) { last=now; return; }
   const dt=Math.min((now-last)/1000, 1/30); last=now;
 
   // gentle idle spin. Only yaw drifts — the disc is symmetric on that axis, so the
   // silhouette and the opening tilt hold steady while the field stays alive.
-  if(!dragging){ velYaw += .00007; }   // a slow turn, ~95s a lap
+  if(MOTION){ velYaw=0; yaw = 2*Math.PI*(now/1000-CLOCK0)/LOOP; }   // one full turn per loop
+
   yaw += velYaw; pitch += velPitch;
   pitch = Math.max(PITCH0-.85, Math.min(PITCH0+.85, pitch));
   velYaw *= .935; velPitch *= .935;
   group.rotation.set(pitch, yaw, ROLL0);
 
-  if(!REDUCED){ step(dt); stepBounce(dt); }
+  // the cloud: built once the type has settled, then posed from the clock (the web adds
+  // the visitor's drag as extra turn)
+  if(!LAY && (!document.fonts || document.fonts.status==='loaded')) buildLayout();
+  layoutAt(POSTER ? (MOTION ? now/1000-CLOCK0 : 0) : (REDUCED ? 0 : now/1000-CLOCK0), POSTER ? 0 : yaw);
+  if(!POSTER && !REDUCED) stepBounce(dt);
   writeMatrices();
   placeTags();
   placeLinks(now);
@@ -1426,7 +1627,7 @@ resize();
 rebuild();
 // pre-warm so the first painted frame is already settled. The poster settles far
 // longer, at its final tilt, so a headless capture matches what the browser shows.
-if(POSTER) group.rotation.set(PITCH0, 0, ROLL0);
+if(POSTER) group.rotation.set(0, 0, 0);
 /* poster title: size it so its INK (not its advance box) spans exactly margin to
    margin — measured on a canvas, since glyph side bearings make the CSS box lie */
 function fitPosterTitle(){
@@ -1443,11 +1644,13 @@ function fitPosterTitle(){
   el.style.marginLeft=(m.actualBoundingBoxLeft*fs/fs0)+'px';   // pull the first stem onto the margin
 }
 if(POSTER){ fitPosterTitle(); document.fonts && document.fonts.ready.then(()=>{ fitPosterTitle(); measureKeep(); }); }
-for(let i=0, n=POSTER?1500:120; i<n; i++) step(1/45);
+
+for(let i=0;i<N;i++) RAD[i]=0;   // hidden until the cloud is built
 writeMatrices();
 placeTags();
 placeLinks(performance.now());
-requestAnimationFrame(tick);
+CLOCK0 = performance.now()/1000;
+if(CAPTURE){ const base=performance.now(); last=base; window.__step = ms => tick(base+ms); } else requestAnimationFrame(tick);
 
 renderCopy();
 </script>
